@@ -55,6 +55,8 @@
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); align-self: end; }
   .notes-field { grid-column: 1 / -1; }
   .notes-field input { width: 100%; }
+  .donebox { flex-direction: row; align-items: center; gap: 4px; font-size: 0.8rem; color: var(--text); cursor: pointer; }
+  .is-done { text-decoration: line-through; color: var(--muted); }
   .full { grid-column: 1 / -1; }
   .actions { display: flex; gap: 8px; }
   .field-title { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
@@ -185,6 +187,7 @@
     <div class="filter">
       <label for="viewPet" style="flex-direction:row; align-items:center; gap:8px;">Show:</label>
       <select id="viewPet"></select>
+      <button type="button" id="deletePet" hidden>Delete this pet</button>
     </div>
     <div class="nav">
       <button id="prev" aria-label="Previous month">&larr;</button>
@@ -207,7 +210,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot }
+import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -333,6 +336,7 @@ const notesInput = document.getElementById("notes");
 const formTitle = document.getElementById("formTitle");
 const submitBtn = document.getElementById("submitBtn");
 const cancelBtn = document.getElementById("cancelEdit");
+const deletePetBtn = document.getElementById("deletePet");
 
 const NEW_PET = "__new__";
 
@@ -406,6 +410,15 @@ function repeatText(ev) {
   }
   if (ev.until) text += " until " + ev.until;
   return text;
+}
+
+// Ticking "Done" is saved per day, so a repeating event can be ticked off one day at a time.
+function isDone(ev, ds) {
+  return Array.isArray(ev.done) && ev.done.includes(ds);
+}
+function toggleDone(id, ds, checked) {
+  if (!configured) return;
+  updateDoc(doc(eventsCol, id), { done: checked ? arrayUnion(ds) : arrayRemove(ds) }).catch(onError);
 }
 
 // 5. Pet dropdowns.
@@ -494,6 +507,7 @@ function render() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const today = todayString();
   const shown = events.filter(ev => viewPet.value === "all" || ev.pet === viewPet.value);
+  deletePetBtn.hidden = viewPet.value === "all";
 
   monthLabel.textContent = viewDate.toLocaleString("en-SG", { month: "long", year: "numeric" });
   grid.innerHTML = "";
@@ -523,7 +537,8 @@ function render() {
       const chip = document.createElement("span");
       chip.className = "chip";
       chip.style.background = type.color;
-      chip.textContent = type.icon + " " + ev.pet;
+      chip.textContent = (isDone(ev, ds) ? "✓ " : "") + type.icon + " " + ev.pet;
+      if (isDone(ev, ds)) chip.style.opacity = "0.55";
       chip.title = ev.pet + " · " + type.label + (ev.notes ? " · " + ev.notes : "");
       cell.appendChild(chip);
       monthEvents.push({ ev: ev, ds: ds });
@@ -562,6 +577,15 @@ function render() {
       text.appendChild(notes);
     }
 
+    const doneLabel = document.createElement("label");
+    doneLabel.className = "donebox";
+    const doneBox = document.createElement("input");
+    doneBox.type = "checkbox";
+    doneBox.checked = isDone(item.ev, item.ds);
+    doneBox.addEventListener("change", () => toggleDone(item.ev.id, item.ds, doneBox.checked));
+    doneLabel.append(doneBox, "Done");
+    if (doneBox.checked) text.classList.add("is-done");
+
     const edit = document.createElement("button");
     edit.textContent = "Edit";
     edit.addEventListener("click", () => startEdit(item.ev.id));
@@ -570,7 +594,7 @@ function render() {
     del.textContent = "Delete";
     del.addEventListener("click", () => deleteEvent(item.ev.id));
 
-    li.append(dot, text, edit, del);
+    li.append(dot, text, doneLabel, edit, del);
     monthList.appendChild(li);
   });
 }
@@ -589,7 +613,7 @@ function deleteEvent(id) {
 
 // 7. Set up the form and legend.
 const legend = document.getElementById("legend");
-Object.keys(TYPES).forEach(key => {
+Object.keys(TYPES).sort((a, b) => TYPES[a].label.localeCompare(TYPES[b].label)).forEach(key => {
   const option = document.createElement("option");
   option.value = key;
   option.textContent = TYPES[key].icon + " " + TYPES[key].label;
@@ -657,6 +681,20 @@ function startEdit(id) {
 
 cancelBtn.addEventListener("click", exitEdit);
 
+// Deleting a pet also deletes all of that pet's events.
+deletePetBtn.addEventListener("click", () => {
+  const name = viewPet.value;
+  if (name === "all" || !configured) return;
+  const theirs = events.filter(e => e.pet.toLowerCase() === name.toLowerCase());
+  const count = theirs.length ? " and their " + theirs.length + " event" + (theirs.length === 1 ? "" : "s") : "";
+  if (!confirm("Delete " + name + count + "? This is deleted for everyone and can't be undone.")) return;
+  if (editingId && theirs.some(e => e.id === editingId)) exitEdit();
+  theirs.forEach(e => deleteDoc(doc(eventsCol, e.id)).catch(onError));
+  deleteDoc(doc(petsCol, "p-" + encodeURIComponent(name.toLowerCase()))).catch(onError);
+  viewPet.value = "all";
+  render();
+});
+
 dateInput.value = todayString();
 refresh();
 updateRepeatFields();
@@ -693,7 +731,9 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     interval: repeat === "none" ? 1 : Math.max(1, Math.min(99, parseInt(intervalInput.value, 10) || 1)),
     weekdays: repeat === "weekly" ? getWeekdays() : [],
     until: repeat === "none" ? "" : untilInput.value,
-    notes: notesInput.value.trim()
+    notes: notesInput.value.trim(),
+    // Keep the ticked-off days when an event is edited
+    done: (editingId && (events.find(e => e.id === editingId) || {}).done) || []
   };
   if (ev.until && ev.until < ev.date) {
     alert("The 'repeat until' date can't be before the start date.");

@@ -148,6 +148,12 @@
       <label id="newPetLabel" hidden>New pet's name
         <input id="newPet" maxlength="30" placeholder="e.g. Mochi">
       </label>
+      <label id="speciesLabel" hidden><span id="speciesText">Pet type</span>
+        <select id="species"></select>
+      </label>
+      <label id="otherSpeciesLabel" hidden>What kind of pet?
+        <input id="otherSpecies" maxlength="30" placeholder="e.g. Ferret">
+      </label>
       <label>Event type
         <select id="type"></select>
       </label>
@@ -267,10 +273,21 @@ let pendingPet = null;
 
 function rebuildPets() {
   const seen = new Map();
-  petDocs.concat(events.map(e => e.pet)).forEach(name => {
+  petDocs.map(p => p.name).concat(events.map(e => e.pet)).forEach(name => {
     if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
   });
   pets = Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+}
+
+// The type of a pet (Dog, Cat…), or "" if it hasn't been set
+function speciesOf(name) {
+  const p = petDocs.find(p => p.name.toLowerCase() === name.toLowerCase());
+  return p ? p.species : "";
+}
+// How a pet appears in the dropdowns, e.g. "Mochi (Dog)"
+function petLabel(name) {
+  const s = speciesOf(name);
+  return s ? name + " (" + s + ")" : name;
 }
 
 function refresh() {
@@ -286,7 +303,7 @@ if (configured) {
     refresh();
   }, onError);
   onSnapshot(petsCol, snap => {
-    petDocs = snap.docs.map(d => d.data().name);
+    petDocs = snap.docs.map(d => ({ name: d.data().name, species: d.data().species || "" }));
     refresh();
   }, onError);
 
@@ -337,6 +354,15 @@ const formTitle = document.getElementById("formTitle");
 const submitBtn = document.getElementById("submitBtn");
 const cancelBtn = document.getElementById("cancelEdit");
 const deletePetBtn = document.getElementById("deletePet");
+const speciesLabel = document.getElementById("speciesLabel");
+const speciesText = document.getElementById("speciesText");
+const speciesSelect = document.getElementById("species");
+const otherSpeciesLabel = document.getElementById("otherSpeciesLabel");
+const otherSpeciesInput = document.getElementById("otherSpecies");
+
+// Usual pets, in alphabetical order. "Others" lets people type their own.
+const SPECIES = ["Bird", "Cat", "Dog", "Fish", "Guinea pig", "Hamster", "Lizard", "Rabbit", "Snake", "Tortoise"];
+const OTHER_SPECIES = "__other__";
 
 const NEW_PET = "__new__";
 
@@ -431,7 +457,7 @@ function fillPetLists() {
   pets.forEach(name => {
     const o = document.createElement("option");
     o.value = name;
-    o.textContent = name;
+    o.textContent = petLabel(name);
     petSelect.appendChild(o);
   });
   const add = document.createElement("option");
@@ -452,7 +478,7 @@ function fillPetLists() {
   pets.forEach(name => {
     const o = document.createElement("option");
     o.value = name;
-    o.textContent = name;
+    o.textContent = petLabel(name);
     viewPet.appendChild(o);
   });
   viewPet.value = (viewChoice === "all" || pets.includes(viewChoice)) ? viewChoice : "all";
@@ -462,6 +488,19 @@ function updateNewPetField() {
   const isNew = petSelect.value === NEW_PET;
   newPetLabel.hidden = !isNew;
   newPetInput.required = isNew;
+
+  // Ask for the pet type when adding a new pet, or when an existing pet has none yet
+  const needsType = isNew || (!!petSelect.value && !speciesOf(petSelect.value));
+  speciesLabel.hidden = !needsType;
+  speciesSelect.required = isNew;
+  speciesText.textContent = isNew ? "Pet type" : "Pet type (not set yet, optional)";
+  const other = needsType && speciesSelect.value === OTHER_SPECIES;
+  otherSpeciesLabel.hidden = !other;
+  otherSpeciesInput.required = other;
+  if (!needsType) {
+    speciesSelect.value = "";
+    otherSpeciesInput.value = "";
+  }
 }
 
 petSelect.addEventListener("change", () => {
@@ -469,6 +508,7 @@ petSelect.addEventListener("change", () => {
   if (petSelect.value === NEW_PET) newPetInput.focus();
 });
 viewPet.addEventListener("change", render);
+speciesSelect.addEventListener("change", updateNewPetField);
 
 // Repeat options: hidden for birthdays and adoption days (they repeat yearly on their own),
 // and the "until" date only appears once a repeat is chosen.
@@ -628,6 +668,14 @@ Object.keys(TYPES).sort((a, b) => TYPES[a].label.localeCompare(TYPES[b].label)).
   legend.appendChild(item);
 });
 
+// Pet type dropdown: a prompt, the usual pets A to Z, then "Others"
+[["", "Choose a type…"]].concat(SPECIES.map(s => [s, s]), [[OTHER_SPECIES, "Others…"]]).forEach(([value, label]) => {
+  const o = document.createElement("option");
+  o.value = value;
+  o.textContent = label;
+  speciesSelect.appendChild(o);
+});
+
 // Weekday tick boxes for weekly repeats
 DAY_NAMES.forEach((name, i) => {
   const l = document.createElement("label");
@@ -643,6 +691,8 @@ let editingId = null;
 
 function resetForm() {
   newPetInput.value = "";
+  speciesSelect.value = "";
+  otherSpeciesInput.value = "";
   notesInput.value = "";
   repeatSelect.value = "none";
   intervalInput.value = 1;
@@ -743,8 +793,15 @@ document.getElementById("eventForm").addEventListener("submit", e => {
   // Save online. The calendar updates by itself once the database confirms it.
   const id = editingId || (Date.now() + "-" + Math.random().toString(36).slice(2, 7));
   setDoc(doc(eventsCol, id), ev).catch(onError);
-  if (isNewPet) {
-    setDoc(doc(petsCol, "p-" + encodeURIComponent(petName.toLowerCase())), { name: petName }).catch(onError);
+  // Save the pet and its type (only when the pet is new, or its type was just filled in)
+  let species = "";
+  if (!speciesLabel.hidden) {
+    species = speciesSelect.value === OTHER_SPECIES ? otherSpeciesInput.value.trim() : speciesSelect.value;
+    species = species.charAt(0).toUpperCase() + species.slice(1);
+  }
+  if (isNewPet || species) {
+    setDoc(doc(petsCol, "p-" + encodeURIComponent(petName.toLowerCase())),
+           { name: petName, species: species }, { merge: true }).catch(onError);
   }
 
   // Jump to the month of the new event so you can see it

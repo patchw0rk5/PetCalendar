@@ -31,6 +31,14 @@
     padding: 14px;
     margin-bottom: 16px;
   }
+  .status {
+    background: #fff4e5;
+    border: 1px solid #f0c78a;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin: 0 0 16px;
+    font-size: 0.85rem;
+  }
 
   /* Add-event form */
   form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
@@ -118,6 +126,8 @@
 <main>
   <h1>🐾 Pet Calendar</h1>
 
+  <p id="status" class="status" hidden></p>
+
   <section class="card">
     <h2>Add an event</h2>
     <form id="eventForm">
@@ -149,7 +159,7 @@
       </label>
       <button class="primary" type="submit">Add event</button>
     </form>
-    <p class="hint">Type each pet's name once. After that, pick them from the list. Birthdays and adoption days repeat every year automatically. Tap a day in the calendar to fill in its date.</p>
+    <p class="hint">Everyone with this link sees the same calendar, and changes appear for everyone within a moment. Type each pet's name once. After that, pick them from the list. Birthdays and adoption days repeat every year automatically. Tap a day in the calendar to fill in its date.</p>
   </section>
 
   <section class="card">
@@ -176,7 +186,45 @@
   </section>
 </main>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// 0. Connection to the shared online database (Firebase).
+// Paste your own values from the Firebase console between the quotes below.
+// These values are not passwords, so it is fine for them to be in a public repo.
+const firebaseConfig = {
+  apiKey: "AIzaSyB-56zdGvVdVZU91OO75xQA4zWBK7Lbb4M",
+  authDomain: "pet-calendar-f3b82.firebaseapp.com",
+  projectId: "pet-calendar-f3b82",
+  storageBucket: "pet-calendar-f3b82.firebasestorage.app",
+  messagingSenderId: "493625580090",
+  appId: "1:493625580090:web:8632e1908467ebf8477303"
+};
+
+const statusBox = document.getElementById("status");
+function showStatus(message) {
+  statusBox.textContent = message;
+  statusBox.hidden = !message;
+}
+function onError(e) {
+  console.error(e);
+  showStatus("Couldn't reach the shared calendar (" + (e && e.message ? e.message : "unknown error") +
+             "). Changes may not be saved or shared right now.");
+}
+
+const configured = !firebaseConfig.apiKey.startsWith("PASTE");
+let eventsCol = null;
+let petsCol = null;
+if (configured) {
+  const db = getFirestore(initializeApp(firebaseConfig));
+  eventsCol = collection(db, "events");
+  petsCol = collection(db, "pets");
+} else {
+  showStatus("The shared calendar isn't connected yet. Add your Firebase details to index.html to turn it on.");
+}
+
 // 1. The kinds of events, with their colours and icons.
 // "yearly: true" means the event repeats every year on the same date.
 const TYPES = {
@@ -189,36 +237,56 @@ const TYPES = {
   feeding:     { label: "Feeding",      icon: "🍽️", color: "#f08c00", yearly: false }
 };
 
-// 2. Saving and loading. Everything lives in your browser (localStorage).
-const STORAGE_KEY = "petcalendar.events";
-const PETS_KEY = "petcalendar.pets";
+// 2. Events and pets now live online. These lists are kept up to date automatically.
+let events = [];     // every event, from the "events" collection
+let petDocs = [];    // pet names saved in the "pets" collection
+let pets = [];       // all pet names (saved pets plus any used in events), sorted
+let pendingPet = null;
 
-function loadList(key) {
+function rebuildPets() {
+  const seen = new Map();
+  petDocs.concat(events.map(e => e.pet)).forEach(name => {
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  });
+  pets = Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+}
+
+function refresh() {
+  rebuildPets();
+  fillPetLists();
+  render();
+}
+
+if (configured) {
+  onSnapshot(eventsCol, snap => {
+    events = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+    showStatus("");
+    refresh();
+  }, onError);
+  onSnapshot(petsCol, snap => {
+    petDocs = snap.docs.map(d => d.data().name);
+    refresh();
+  }, onError);
+
+  // One-time move of events saved in this browser by the earlier version of the page.
+  migrateLocalEvents();
+}
+
+async function migrateLocalEvents() {
   try {
-    return JSON.parse(localStorage.getItem(key)) || [];
+    if (localStorage.getItem("petcalendar.migrated")) return;
+    const old = JSON.parse(localStorage.getItem("petcalendar.events")) || [];
+    for (const ev of old) {
+      await setDoc(doc(eventsCol, "local-" + ev.id), {
+        pet: ev.pet, type: ev.type, date: ev.date,
+        repeat: ev.repeat || "none", until: ev.until || "", notes: ev.notes || ""
+      });
+    }
+    localStorage.setItem("petcalendar.migrated", "1");
   } catch (e) {
-    return [];
+    console.error(e);
   }
 }
-function saveList(key, list) {
-  try {
-    localStorage.setItem(key, JSON.stringify(list));
-  } catch (e) {
-    alert("Couldn't save in this browser, so changes will be lost when you close the page.");
-  }
-}
-function saveEvents() { saveList(STORAGE_KEY, events); }
-function savePets() { saveList(PETS_KEY, pets); }
-
-let events = loadList(STORAGE_KEY);
-let pets = loadList(PETS_KEY);
-
-// Pets already used in saved events (from before the dropdown existed) join the list.
-events.forEach(ev => {
-  if (!pets.some(p => p.toLowerCase() === ev.pet.toLowerCase())) pets.push(ev.pet);
-});
-pets.sort((a, b) => a.localeCompare(b));
-savePets();
 
 let viewDate = new Date();
 viewDate.setDate(1); // always the 1st of the month being shown
@@ -289,9 +357,11 @@ function repeatText(ev) {
 }
 
 // 5. Pet dropdowns.
-function fillPetLists(selectPet) {
+function fillPetLists() {
   // Form dropdown: your pets, then "Add a new pet"
-  const formChoice = selectPet || petSelect.value;
+  const formChoice = pendingPet || petSelect.value;
+  if (pendingPet && pets.includes(pendingPet)) pendingPet = null;
+
   petSelect.innerHTML = "";
   pets.forEach(name => {
     const o = document.createElement("option");
@@ -303,7 +373,8 @@ function fillPetLists(selectPet) {
   add.value = NEW_PET;
   add.textContent = "➕ Add a new pet…";
   petSelect.appendChild(add);
-  petSelect.value = pets.includes(formChoice) ? formChoice : (pets[0] || NEW_PET);
+  if (formChoice === NEW_PET) petSelect.value = NEW_PET;
+  else petSelect.value = pets.includes(formChoice) ? formChoice : (pets[0] || NEW_PET);
   updateNewPetField();
 
   // Calendar filter: all pets, or one pet
@@ -326,10 +397,12 @@ function updateNewPetField() {
   const isNew = petSelect.value === NEW_PET;
   newPetLabel.hidden = !isNew;
   newPetInput.required = isNew;
-  if (isNew) newPetInput.focus();
 }
 
-petSelect.addEventListener("change", updateNewPetField);
+petSelect.addEventListener("change", () => {
+  updateNewPetField();
+  if (petSelect.value === NEW_PET) newPetInput.focus();
+});
 viewPet.addEventListener("change", render);
 
 // Repeat options: hidden for birthdays and adoption days (they repeat yearly on their own),
@@ -431,13 +504,13 @@ function render() {
 
 function deleteEvent(id) {
   const ev = events.find(e => e.id === id);
+  if (!ev || !configured) return;
   const repeats = !TYPES[ev.type].yearly && ev.repeat && ev.repeat !== "none";
   const extra = TYPES[ev.type].yearly ? " This removes it from every year."
               : repeats ? " This removes every repeat of it." : "";
-  if (!confirm("Delete " + ev.pet + "'s " + TYPES[ev.type].label.toLowerCase() + "?" + extra)) return;
-  events = events.filter(e => e.id !== id);
-  saveEvents();
-  render();
+  if (!confirm("Delete " + ev.pet + "'s " + TYPES[ev.type].label.toLowerCase() + "?" + extra +
+               " This is deleted for everyone.")) return;
+  deleteDoc(doc(eventsCol, id)).catch(onError);
 }
 
 // 7. Set up the form and legend.
@@ -458,14 +531,19 @@ Object.keys(TYPES).forEach(key => {
 });
 
 dateInput.value = todayString();
-fillPetLists();
+refresh();
 updateRepeatFields();
 
 document.getElementById("eventForm").addEventListener("submit", e => {
   e.preventDefault();
+  if (!configured) {
+    alert("The shared calendar isn't connected yet, so this event can't be saved.");
+    return;
+  }
 
   // Work out which pet this event is for
   let petName;
+  let isNewPet = false;
   if (petSelect.value === NEW_PET) {
     const typed = newPetInput.value.trim();
     if (!typed) return;
@@ -473,16 +551,13 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     petName = pets.find(p => p.toLowerCase() === typed.toLowerCase());
     if (!petName) {
       petName = typed;
-      pets.push(petName);
-      pets.sort((a, b) => a.localeCompare(b));
-      savePets();
+      isNewPet = true;
     }
   } else {
     petName = petSelect.value;
   }
 
   const ev = {
-    id: Date.now(),
     pet: petName,
     type: typeSelect.value,
     date: dateInput.value,
@@ -494,17 +569,22 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     alert("The 'repeat until' date can't be before the start date.");
     return;
   }
-  events.push(ev);
-  saveEvents();
+
+  // Save online. The calendar updates by itself once the database confirms it.
+  const id = Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+  setDoc(doc(eventsCol, id), ev).catch(onError);
+  if (isNewPet) {
+    setDoc(doc(petsCol, "p-" + encodeURIComponent(petName.toLowerCase())), { name: petName }).catch(onError);
+  }
 
   // Jump to the month of the new event so you can see it
   const [y, m] = ev.date.split("-").map(Number);
   viewDate = new Date(y, m - 1, 1);
 
-  fillPetLists(petName);
+  pendingPet = petName;
   newPetInput.value = "";
   document.getElementById("notes").value = "";
-  render();
+  refresh();
 });
 
 // 8. Month navigation.
@@ -521,8 +601,6 @@ document.getElementById("today").addEventListener("click", () => {
   viewDate.setDate(1);
   render();
 });
-
-render();
 </script>
 </body>
 </html>

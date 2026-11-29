@@ -133,6 +133,17 @@
       <label>Date
         <input id="date" type="date" required>
       </label>
+      <label id="repeatLabel">Repeat
+        <select id="repeat">
+          <option value="none">Does not repeat</option>
+          <option value="daily">Every day</option>
+          <option value="weekly">Every week</option>
+          <option value="monthly">Every month</option>
+        </select>
+      </label>
+      <label id="untilLabel" hidden>Repeat until (optional)
+        <input id="until" type="date">
+      </label>
       <label class="notes-field">Notes (optional)
         <input id="notes" maxlength="80" placeholder="e.g. Dr Tan, 3pm">
       </label>
@@ -174,7 +185,8 @@ const TYPES = {
   vet:         { label: "Vet visit",    icon: "🩺", color: "#1c7ed6", yearly: false },
   vaccination: { label: "Vaccination",  icon: "💉", color: "#2f9e44", yearly: false },
   medication:  { label: "Medication",   icon: "💊", color: "#e8590c", yearly: false },
-  grooming:    { label: "Grooming",     icon: "🛁", color: "#0c8599", yearly: false }
+  grooming:    { label: "Grooming",     icon: "🛁", color: "#0c8599", yearly: false },
+  feeding:     { label: "Feeding",      icon: "🍽️", color: "#f08c00", yearly: false }
 };
 
 // 2. Saving and loading. Everything lives in your browser (localStorage).
@@ -221,6 +233,10 @@ const petSelect = document.getElementById("petSelect");
 const newPetLabel = document.getElementById("newPetLabel");
 const newPetInput = document.getElementById("newPet");
 const viewPet = document.getElementById("viewPet");
+const repeatSelect = document.getElementById("repeat");
+const repeatLabel = document.getElementById("repeatLabel");
+const untilInput = document.getElementById("until");
+const untilLabel = document.getElementById("untilLabel");
 
 const NEW_PET = "__new__";
 
@@ -233,10 +249,43 @@ function todayString() {
   return dateString(t.getFullYear(), t.getMonth(), t.getDate());
 }
 
-// Does this event fall on this day? (Yearly events match on month and day only.)
+// Days between two "YYYY-MM-DD" strings (b minus a)
+function daysBetween(a, b) {
+  const [ay, am, ad] = a.split("-").map(Number);
+  const [by, bm, bd] = b.split("-").map(Number);
+  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
+}
+
+// Does this event fall on this day?
+// Birthdays and adoption days repeat yearly. Other events can repeat daily, weekly or monthly.
 function eventOnDay(ev, ds) {
   if (ev.date === ds) return true;
-  return TYPES[ev.type].yearly && ev.date.slice(5) === ds.slice(5);
+  if (TYPES[ev.type].yearly) return ev.date.slice(5) === ds.slice(5);
+
+  const repeat = ev.repeat || "none";
+  if (repeat === "none") return false;
+  if (ds < ev.date) return false;
+  if (ev.until && ds > ev.until) return false;
+
+  if (repeat === "daily") return true;
+  if (repeat === "weekly") return daysBetween(ev.date, ds) % 7 === 0;
+  if (repeat === "monthly") {
+    const startDay = Number(ev.date.slice(8));
+    const [y, m, d] = ds.split("-").map(Number);
+    const lastDay = new Date(y, m, 0).getDate();
+    // An event on the 31st falls on the last day of shorter months
+    return d === Math.min(startDay, lastDay);
+  }
+  return false;
+}
+
+// Plain-words description of how an event repeats
+function repeatText(ev) {
+  if (TYPES[ev.type].yearly) return "";
+  const names = { daily: "every day", weekly: "every week", monthly: "every month" };
+  const r = names[ev.repeat];
+  if (!r) return "";
+  return "Repeats " + r + (ev.until ? " until " + ev.until : "");
 }
 
 // 5. Pet dropdowns.
@@ -282,6 +331,18 @@ function updateNewPetField() {
 
 petSelect.addEventListener("change", updateNewPetField);
 viewPet.addEventListener("change", render);
+
+// Repeat options: hidden for birthdays and adoption days (they repeat yearly on their own),
+// and the "until" date only appears once a repeat is chosen.
+function updateRepeatFields() {
+  const yearly = TYPES[typeSelect.value].yearly;
+  repeatLabel.hidden = yearly;
+  if (yearly) repeatSelect.value = "none";
+  untilLabel.hidden = yearly || repeatSelect.value === "none";
+  if (untilLabel.hidden) untilInput.value = "";
+}
+typeSelect.addEventListener("change", updateRepeatFields);
+repeatSelect.addEventListener("change", updateRepeatFields);
 
 // 6. Draw the calendar.
 function render() {
@@ -351,10 +412,11 @@ function render() {
     text.className = "text";
     text.textContent = item.ds.slice(8) + " " + monthLabel.textContent.split(" ")[0] + " · " +
                        item.ev.pet + " · " + type.label;
-    if (item.ev.notes) {
+    const detail = [repeatText(item.ev), item.ev.notes].filter(Boolean).join(" · ");
+    if (detail) {
       const notes = document.createElement("div");
       notes.className = "notes";
-      notes.textContent = item.ev.notes;
+      notes.textContent = detail;
       text.appendChild(notes);
     }
 
@@ -369,7 +431,9 @@ function render() {
 
 function deleteEvent(id) {
   const ev = events.find(e => e.id === id);
-  const extra = TYPES[ev.type].yearly ? " This removes it from every year." : "";
+  const repeats = !TYPES[ev.type].yearly && ev.repeat && ev.repeat !== "none";
+  const extra = TYPES[ev.type].yearly ? " This removes it from every year."
+              : repeats ? " This removes every repeat of it." : "";
   if (!confirm("Delete " + ev.pet + "'s " + TYPES[ev.type].label.toLowerCase() + "?" + extra)) return;
   events = events.filter(e => e.id !== id);
   saveEvents();
@@ -395,6 +459,7 @@ Object.keys(TYPES).forEach(key => {
 
 dateInput.value = todayString();
 fillPetLists();
+updateRepeatFields();
 
 document.getElementById("eventForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -421,8 +486,14 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     pet: petName,
     type: typeSelect.value,
     date: dateInput.value,
+    repeat: repeatSelect.value,
+    until: untilInput.value,
     notes: document.getElementById("notes").value.trim()
   };
+  if (ev.until && ev.until < ev.date) {
+    alert("The 'repeat until' date can't be before the start date.");
+    return;
+  }
   events.push(ev);
   saveEvents();
 

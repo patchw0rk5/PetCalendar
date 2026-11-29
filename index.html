@@ -55,7 +55,16 @@
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); align-self: end; }
   .notes-field { grid-column: 1 / -1; }
   .notes-field input { width: 100%; }
-  form button.primary { grid-column: 1 / -1; justify-self: start; }
+  .full { grid-column: 1 / -1; }
+  .actions { display: flex; gap: 8px; }
+  .field-title { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+  .daybox { display: flex; flex-wrap: wrap; gap: 6px; }
+  .daybox label {
+    flex-direction: row; align-items: center; gap: 5px;
+    font-size: 0.85rem; color: var(--text);
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 11px; background: #fff; cursor: pointer;
+  }
   [hidden] { display: none !important; }
 
   /* Calendar header */
@@ -129,7 +138,7 @@
   <p id="status" class="status" hidden></p>
 
   <section class="card">
-    <h2>Add an event</h2>
+    <h2 id="formTitle">Add an event</h2>
     <form id="eventForm">
       <label>Pet
         <select id="petSelect"></select>
@@ -146,18 +155,28 @@
       <label id="repeatLabel">Repeat
         <select id="repeat">
           <option value="none">Does not repeat</option>
-          <option value="daily">Every day</option>
-          <option value="weekly">Every week</option>
-          <option value="monthly">Every month</option>
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
         </select>
       </label>
+      <label id="intervalLabel" hidden><span id="intervalText">Repeat every how many days</span>
+        <input id="interval" type="number" min="1" max="99" value="1">
+      </label>
+      <div id="weekdayField" class="full" hidden>
+        <span class="field-title">On these days (leave all unticked to use the start date's weekday)</span>
+        <div class="daybox" id="weekdayBoxes"></div>
+      </div>
       <label id="untilLabel" hidden>Repeat until (optional)
         <input id="until" type="date">
       </label>
       <label class="notes-field">Notes (optional)
         <input id="notes" maxlength="80" placeholder="e.g. Dr Tan, 3pm">
       </label>
-      <button class="primary" type="submit">Add event</button>
+      <div class="full actions">
+        <button class="primary" type="submit" id="submitBtn">Add event</button>
+        <button type="button" id="cancelEdit" hidden>Cancel</button>
+      </div>
     </form>
     <p class="hint">Everyone with this link sees the same calendar, and changes appear for everyone within a moment. Type each pet's name once. After that, pick them from the list. Birthdays and adoption days repeat every year automatically. Tap a day in the calendar to fill in its date.</p>
   </section>
@@ -305,6 +324,15 @@ const repeatSelect = document.getElementById("repeat");
 const repeatLabel = document.getElementById("repeatLabel");
 const untilInput = document.getElementById("until");
 const untilLabel = document.getElementById("untilLabel");
+const intervalLabel = document.getElementById("intervalLabel");
+const intervalText = document.getElementById("intervalText");
+const intervalInput = document.getElementById("interval");
+const weekdayField = document.getElementById("weekdayField");
+const weekdayBoxes = document.getElementById("weekdayBoxes");
+const notesInput = document.getElementById("notes");
+const formTitle = document.getElementById("formTitle");
+const submitBtn = document.getElementById("submitBtn");
+const cancelBtn = document.getElementById("cancelEdit");
 
 const NEW_PET = "__new__";
 
@@ -324,25 +352,44 @@ function daysBetween(a, b) {
   return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
 }
 
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Day of the week (0 = Sunday) for a "YYYY-MM-DD" string
+function weekdayOf(ds) {
+  const [y, m, d] = ds.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
 // Does this event fall on this day?
-// Birthdays and adoption days repeat yearly. Other events can repeat daily, weekly or monthly.
+// Birthdays and adoption days repeat yearly. Other events can repeat every N days, weeks or months,
+// and weekly events can be limited to chosen weekdays.
 function eventOnDay(ev, ds) {
-  if (ev.date === ds) return true;
-  if (TYPES[ev.type].yearly) return ev.date.slice(5) === ds.slice(5);
+  if (TYPES[ev.type].yearly) return ev.date === ds || ev.date.slice(5) === ds.slice(5);
 
   const repeat = ev.repeat || "none";
-  if (repeat === "none") return false;
+  if (repeat === "none") return ev.date === ds;
   if (ds < ev.date) return false;
   if (ev.until && ds > ev.until) return false;
 
-  if (repeat === "daily") return true;
-  if (repeat === "weekly") return daysBetween(ev.date, ds) % 7 === 0;
+  const n = Math.max(1, ev.interval || 1);
+
+  if (repeat === "daily") return daysBetween(ev.date, ds) % n === 0;
+
+  if (repeat === "weekly") {
+    const startDow = weekdayOf(ev.date);
+    const days = (ev.weekdays && ev.weekdays.length) ? ev.weekdays : [startDow];
+    if (!days.includes(weekdayOf(ds))) return false;
+    // Weeks run Sunday to Saturday, counted from the week the event starts in
+    const weeks = Math.floor((daysBetween(ev.date, ds) + startDow) / 7);
+    return weeks % n === 0;
+  }
+
   if (repeat === "monthly") {
-    const startDay = Number(ev.date.slice(8));
+    const [sy, sm, sd] = ev.date.split("-").map(Number);
     const [y, m, d] = ds.split("-").map(Number);
-    const lastDay = new Date(y, m, 0).getDate();
+    if (((y - sy) * 12 + (m - sm)) % n !== 0) return false;
     // An event on the 31st falls on the last day of shorter months
-    return d === Math.min(startDay, lastDay);
+    return d === Math.min(sd, new Date(y, m, 0).getDate());
   }
   return false;
 }
@@ -350,10 +397,15 @@ function eventOnDay(ev, ds) {
 // Plain-words description of how an event repeats
 function repeatText(ev) {
   if (TYPES[ev.type].yearly) return "";
-  const names = { daily: "every day", weekly: "every week", monthly: "every month" };
-  const r = names[ev.repeat];
-  if (!r) return "";
-  return "Repeats " + r + (ev.until ? " until " + ev.until : "");
+  const unit = { daily: "day", weekly: "week", monthly: "month" }[ev.repeat];
+  if (!unit) return "";
+  const n = Math.max(1, ev.interval || 1);
+  let text = "Repeats every " + (n === 1 ? unit : n + " " + unit + "s");
+  if (ev.repeat === "weekly" && ev.weekdays && ev.weekdays.length) {
+    text += " on " + ev.weekdays.slice().sort((a, b) => a - b).map(i => DAY_NAMES[i]).join(", ");
+  }
+  if (ev.until) text += " until " + ev.until;
+  return text;
 }
 
 // 5. Pet dropdowns.
@@ -411,8 +463,25 @@ function updateRepeatFields() {
   const yearly = TYPES[typeSelect.value].yearly;
   repeatLabel.hidden = yearly;
   if (yearly) repeatSelect.value = "none";
-  untilLabel.hidden = yearly || repeatSelect.value === "none";
-  if (untilLabel.hidden) untilInput.value = "";
+  const r = repeatSelect.value;
+  const off = yearly || r === "none";
+  intervalLabel.hidden = off;
+  weekdayField.hidden = off || r !== "weekly";
+  untilLabel.hidden = off;
+  if (off) {
+    untilInput.value = "";
+    intervalInput.value = 1;
+  }
+  if (off || r !== "weekly") setWeekdays([]);
+  const unit = { daily: "days", weekly: "weeks", monthly: "months" }[r];
+  if (unit) intervalText.textContent = "Repeat every how many " + unit;
+}
+
+function getWeekdays() {
+  return Array.from(weekdayBoxes.querySelectorAll("input:checked")).map(c => Number(c.value));
+}
+function setWeekdays(list) {
+  weekdayBoxes.querySelectorAll("input").forEach(c => { c.checked = list.includes(Number(c.value)); });
 }
 typeSelect.addEventListener("change", updateRepeatFields);
 repeatSelect.addEventListener("change", updateRepeatFields);
@@ -493,11 +562,15 @@ function render() {
       text.appendChild(notes);
     }
 
+    const edit = document.createElement("button");
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => startEdit(item.ev.id));
+
     const del = document.createElement("button");
     del.textContent = "Delete";
     del.addEventListener("click", () => deleteEvent(item.ev.id));
 
-    li.append(dot, text, del);
+    li.append(dot, text, edit, del);
     monthList.appendChild(li);
   });
 }
@@ -510,6 +583,7 @@ function deleteEvent(id) {
               : repeats ? " This removes every repeat of it." : "";
   if (!confirm("Delete " + ev.pet + "'s " + TYPES[ev.type].label.toLowerCase() + "?" + extra +
                " This is deleted for everyone.")) return;
+  if (editingId === id) exitEdit();
   deleteDoc(doc(eventsCol, id)).catch(onError);
 }
 
@@ -529,6 +603,59 @@ Object.keys(TYPES).forEach(key => {
   item.append(swatch, TYPES[key].label);
   legend.appendChild(item);
 });
+
+// Weekday tick boxes for weekly repeats
+DAY_NAMES.forEach((name, i) => {
+  const l = document.createElement("label");
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.value = i;
+  l.append(cb, name);
+  weekdayBoxes.appendChild(l);
+});
+
+// Editing an existing event: its details go back into the form, and saving replaces it.
+let editingId = null;
+
+function resetForm() {
+  newPetInput.value = "";
+  notesInput.value = "";
+  repeatSelect.value = "none";
+  intervalInput.value = 1;
+  untilInput.value = "";
+  setWeekdays([]);
+  updateRepeatFields();
+}
+
+function exitEdit() {
+  editingId = null;
+  formTitle.textContent = "Add an event";
+  submitBtn.textContent = "Add event";
+  cancelBtn.hidden = true;
+  resetForm();
+}
+
+function startEdit(id) {
+  const ev = events.find(e => e.id === id);
+  if (!ev) return;
+  editingId = id;
+  pendingPet = ev.pet;
+  fillPetLists();
+  typeSelect.value = ev.type;
+  dateInput.value = ev.date;
+  repeatSelect.value = ev.repeat || "none";
+  updateRepeatFields();
+  intervalInput.value = ev.interval || 1;
+  setWeekdays(ev.weekdays || []);
+  untilInput.value = ev.until || "";
+  notesInput.value = ev.notes || "";
+  formTitle.textContent = "Edit event";
+  submitBtn.textContent = "Save changes";
+  cancelBtn.hidden = false;
+  document.getElementById("eventForm").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+cancelBtn.addEventListener("click", exitEdit);
 
 dateInput.value = todayString();
 refresh();
@@ -557,13 +684,16 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     petName = petSelect.value;
   }
 
+  const repeat = TYPES[typeSelect.value].yearly ? "none" : repeatSelect.value;
   const ev = {
     pet: petName,
     type: typeSelect.value,
     date: dateInput.value,
-    repeat: repeatSelect.value,
-    until: untilInput.value,
-    notes: document.getElementById("notes").value.trim()
+    repeat: repeat,
+    interval: repeat === "none" ? 1 : Math.max(1, Math.min(99, parseInt(intervalInput.value, 10) || 1)),
+    weekdays: repeat === "weekly" ? getWeekdays() : [],
+    until: repeat === "none" ? "" : untilInput.value,
+    notes: notesInput.value.trim()
   };
   if (ev.until && ev.until < ev.date) {
     alert("The 'repeat until' date can't be before the start date.");
@@ -571,7 +701,7 @@ document.getElementById("eventForm").addEventListener("submit", e => {
   }
 
   // Save online. The calendar updates by itself once the database confirms it.
-  const id = Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+  const id = editingId || (Date.now() + "-" + Math.random().toString(36).slice(2, 7));
   setDoc(doc(eventsCol, id), ev).catch(onError);
   if (isNewPet) {
     setDoc(doc(petsCol, "p-" + encodeURIComponent(petName.toLowerCase())), { name: petName }).catch(onError);
@@ -582,8 +712,7 @@ document.getElementById("eventForm").addEventListener("submit", e => {
   viewDate = new Date(y, m - 1, 1);
 
   pendingPet = petName;
-  newPetInput.value = "";
-  document.getElementById("notes").value = "";
+  if (editingId) exitEdit(); else resetForm();
   refresh();
 });
 

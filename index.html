@@ -45,10 +45,16 @@
   }
   button { cursor: pointer; }
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); align-self: end; }
+  .notes-field { grid-column: 1 / -1; }
+  .notes-field input { width: 100%; }
+  form button.primary { grid-column: 1 / -1; justify-self: start; }
+  [hidden] { display: none !important; }
 
   /* Calendar header */
   .nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
   .nav h2 { margin: 0; flex: 1; text-align: center; font-size: 1.2rem; }
+  .filter { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.85rem; color: var(--muted); }
+  .filter select { flex: 1; max-width: 220px; }
 
   /* Calendar grid */
   .weekdays, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
@@ -78,19 +84,25 @@
   }
 
   /* Legend and list */
-  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.8rem; margin-top: 12px; }
-  .legend span::before {
-    content: "";
-    display: inline-block;
-    width: 10px; height: 10px;
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 0.8rem; margin-top: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .swatch {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px;
     border-radius: 50%;
     background: var(--c);
-    margin-right: 5px;
+    font-size: 0.8rem;
+    line-height: 1;
   }
   ul { list-style: none; padding: 0; margin: 0; }
   li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
   li:first-child { border-top: none; }
-  li .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  li .dot {
+    width: 24px; height: 24px; flex: none;
+    border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.85rem;
+  }
   li .text { flex: 1; }
   li .notes { color: var(--muted); font-size: 0.8rem; }
   li button { padding: 4px 8px; font-size: 0.75rem; }
@@ -109,8 +121,11 @@
   <section class="card">
     <h2>Add an event</h2>
     <form id="eventForm">
-      <label>Pet's name
-        <input id="pet" required maxlength="30" placeholder="e.g. Mochi">
+      <label>Pet
+        <select id="petSelect"></select>
+      </label>
+      <label id="newPetLabel" hidden>New pet's name
+        <input id="newPet" maxlength="30" placeholder="e.g. Mochi">
       </label>
       <label>Event type
         <select id="type"></select>
@@ -118,15 +133,19 @@
       <label>Date
         <input id="date" type="date" required>
       </label>
-      <label>Notes (optional)
+      <label class="notes-field">Notes (optional)
         <input id="notes" maxlength="80" placeholder="e.g. Dr Tan, 3pm">
       </label>
       <button class="primary" type="submit">Add event</button>
     </form>
-    <p class="hint">Birthdays and adoption days repeat every year automatically. Tap a day in the calendar to fill in its date.</p>
+    <p class="hint">Type each pet's name once. After that, pick them from the list. Birthdays and adoption days repeat every year automatically. Tap a day in the calendar to fill in its date.</p>
   </section>
 
   <section class="card">
+    <div class="filter">
+      <label for="viewPet" style="flex-direction:row; align-items:center; gap:8px;">Show:</label>
+      <select id="viewPet"></select>
+    </div>
     <div class="nav">
       <button id="prev" aria-label="Previous month">&larr;</button>
       <h2 id="monthLabel"></h2>
@@ -147,205 +166,292 @@
 </main>
 
 <script>
-  // 1. The kinds of events, with their colours.
-  //    "yearly: true" means the event repeats every year on the same date.
-  const TYPES = {
-    birthday:    { label: "Birthday",     color: "#d6336c", yearly: true },
-    adoption:    { label: "Adoption day", color: "#7048e8", yearly: true },
-    vet:         { label: "Vet visit",    color: "#1c7ed6", yearly: false },
-    vaccination: { label: "Vaccination",  color: "#2f9e44", yearly: false },
-    medication:  { label: "Medication",   color: "#e8590c", yearly: false },
-    grooming:    { label: "Grooming",     color: "#0c8599", yearly: false }
-  };
+// 1. The kinds of events, with their colours and icons.
+// "yearly: true" means the event repeats every year on the same date.
+const TYPES = {
+  birthday:    { label: "Birthday",     icon: "🎂", color: "#d6336c", yearly: true  },
+  adoption:    { label: "Adoption day", icon: "🏠", color: "#7048e8", yearly: true  },
+  vet:         { label: "Vet visit",    icon: "🩺", color: "#1c7ed6", yearly: false },
+  vaccination: { label: "Vaccination",  icon: "💉", color: "#2f9e44", yearly: false },
+  medication:  { label: "Medication",   icon: "💊", color: "#e8590c", yearly: false },
+  grooming:    { label: "Grooming",     icon: "🛁", color: "#0c8599", yearly: false }
+};
 
-  // 2. Saving and loading. Events live in your browser (localStorage).
-  const STORAGE_KEY = "petcalendar.events";
+// 2. Saving and loading. Everything lives in your browser (localStorage).
+const STORAGE_KEY = "petcalendar.events";
+const PETS_KEY = "petcalendar.pets";
 
-  function loadEvents() {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    } catch (e) {
-      return [];
-    }
+function loadList(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || [];
+  } catch (e) {
+    return [];
+  }
+}
+function saveList(key, list) {
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch (e) {
+    alert("Couldn't save in this browser, so changes will be lost when you close the page.");
+  }
+}
+function saveEvents() { saveList(STORAGE_KEY, events); }
+function savePets() { saveList(PETS_KEY, pets); }
+
+let events = loadList(STORAGE_KEY);
+let pets = loadList(PETS_KEY);
+
+// Pets already used in saved events (from before the dropdown existed) join the list.
+events.forEach(ev => {
+  if (!pets.some(p => p.toLowerCase() === ev.pet.toLowerCase())) pets.push(ev.pet);
+});
+pets.sort((a, b) => a.localeCompare(b));
+savePets();
+
+let viewDate = new Date();
+viewDate.setDate(1); // always the 1st of the month being shown
+
+// 3. Handy references to parts of the page.
+const grid = document.getElementById("grid");
+const monthLabel = document.getElementById("monthLabel");
+const monthList = document.getElementById("monthList");
+const typeSelect = document.getElementById("type");
+const dateInput = document.getElementById("date");
+const petSelect = document.getElementById("petSelect");
+const newPetLabel = document.getElementById("newPetLabel");
+const newPetInput = document.getElementById("newPet");
+const viewPet = document.getElementById("viewPet");
+
+const NEW_PET = "__new__";
+
+// 4. Dates are stored as text like "2026-11-18".
+function dateString(year, month, day) {
+  return year + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+}
+function todayString() {
+  const t = new Date();
+  return dateString(t.getFullYear(), t.getMonth(), t.getDate());
+}
+
+// Does this event fall on this day? (Yearly events match on month and day only.)
+function eventOnDay(ev, ds) {
+  if (ev.date === ds) return true;
+  return TYPES[ev.type].yearly && ev.date.slice(5) === ds.slice(5);
+}
+
+// 5. Pet dropdowns.
+function fillPetLists(selectPet) {
+  // Form dropdown: your pets, then "Add a new pet"
+  const formChoice = selectPet || petSelect.value;
+  petSelect.innerHTML = "";
+  pets.forEach(name => {
+    const o = document.createElement("option");
+    o.value = name;
+    o.textContent = name;
+    petSelect.appendChild(o);
+  });
+  const add = document.createElement("option");
+  add.value = NEW_PET;
+  add.textContent = "➕ Add a new pet…";
+  petSelect.appendChild(add);
+  petSelect.value = pets.includes(formChoice) ? formChoice : (pets[0] || NEW_PET);
+  updateNewPetField();
+
+  // Calendar filter: all pets, or one pet
+  const viewChoice = viewPet.value || "all";
+  viewPet.innerHTML = "";
+  const all = document.createElement("option");
+  all.value = "all";
+  all.textContent = "All pets";
+  viewPet.appendChild(all);
+  pets.forEach(name => {
+    const o = document.createElement("option");
+    o.value = name;
+    o.textContent = name;
+    viewPet.appendChild(o);
+  });
+  viewPet.value = (viewChoice === "all" || pets.includes(viewChoice)) ? viewChoice : "all";
+}
+
+function updateNewPetField() {
+  const isNew = petSelect.value === NEW_PET;
+  newPetLabel.hidden = !isNew;
+  newPetInput.required = isNew;
+  if (isNew) newPetInput.focus();
+}
+
+petSelect.addEventListener("change", updateNewPetField);
+viewPet.addEventListener("change", render);
+
+// 6. Draw the calendar.
+function render() {
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const today = todayString();
+  const shown = events.filter(ev => viewPet.value === "all" || ev.pet === viewPet.value);
+
+  monthLabel.textContent = viewDate.toLocaleString("en-SG", { month: "long", year: "numeric" });
+  grid.innerHTML = "";
+  monthList.innerHTML = "";
+
+  // Blank cells before the 1st
+  for (let i = 0; i < firstWeekday; i++) {
+    const blank = document.createElement("div");
+    blank.className = "cell empty";
+    grid.appendChild(blank);
   }
 
-  function saveEvents() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
-    } catch (e) {
-      alert("Couldn't save in this browser, so events will be lost when you close the page.");
-    }
-  }
+  const monthEvents = [];
 
-  let events = loadEvents();
-  let viewDate = new Date();
-  viewDate.setDate(1); // always the 1st of the month being shown
+  for (let day = 1; day <= daysInMonth; day++) {
+    const ds = dateString(year, month, day);
+    const cell = document.createElement("div");
+    cell.className = "cell" + (ds === today ? " today" : "");
 
-  // 3. Handy references to parts of the page.
-  const grid = document.getElementById("grid");
-  const monthLabel = document.getElementById("monthLabel");
-  const monthList = document.getElementById("monthList");
-  const typeSelect = document.getElementById("type");
-  const dateInput = document.getElementById("date");
+    const num = document.createElement("div");
+    num.className = "num";
+    num.textContent = day;
+    cell.appendChild(num);
 
-  // 4. Dates are stored as text like "2026-11-18".
-  function dateString(year, month, day) {
-    return year + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
-  }
-
-  function todayString() {
-    const t = new Date();
-    return dateString(t.getFullYear(), t.getMonth(), t.getDate());
-  }
-
-  // Does this event fall on this day? (Yearly events match on month and day only.)
-  function eventOnDay(ev, ds) {
-    if (ev.date === ds) return true;
-    return TYPES[ev.type].yearly && ev.date.slice(5) === ds.slice(5);
-  }
-
-  // 5. Draw the calendar.
-  function render() {
-    const year = viewDate.getFullYear();
-    const month = viewDate.getMonth();
-    const firstWeekday = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const today = todayString();
-
-    monthLabel.textContent = viewDate.toLocaleString("en-SG", { month: "long", year: "numeric" });
-    grid.innerHTML = "";
-    monthList.innerHTML = "";
-
-    // Blank cells before the 1st
-    for (let i = 0; i < firstWeekday; i++) {
-      const blank = document.createElement("div");
-      blank.className = "cell empty";
-      grid.appendChild(blank);
-    }
-
-    const monthEvents = [];
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      const ds = dateString(year, month, day);
-      const cell = document.createElement("div");
-      cell.className = "cell" + (ds === today ? " today" : "");
-
-      const num = document.createElement("div");
-      num.className = "num";
-      num.textContent = day;
-      cell.appendChild(num);
-
-      events.filter(ev => eventOnDay(ev, ds)).forEach(ev => {
-        const type = TYPES[ev.type];
-        const chip = document.createElement("span");
-        chip.className = "chip";
-        chip.style.background = type.color;
-        chip.textContent = ev.pet + " · " + type.label;
-        cell.appendChild(chip);
-        monthEvents.push({ ev: ev, ds: ds });
-      });
-
-      // Tapping a day fills the date box in the form
-      cell.addEventListener("click", () => { dateInput.value = ds; });
-      grid.appendChild(cell);
-    }
-
-    // The list underneath (easier to read on a phone)
-    if (monthEvents.length === 0) {
-      const li = document.createElement("li");
-      li.textContent = "No events this month.";
-      monthList.appendChild(li);
-    }
-    monthEvents.forEach(item => {
-      const type = TYPES[item.ev.type];
-      const li = document.createElement("li");
-
-      const dot = document.createElement("span");
-      dot.className = "dot";
-      dot.style.background = type.color;
-
-      const text = document.createElement("span");
-      text.className = "text";
-      text.textContent = item.ds.slice(8) + " " + monthLabel.textContent.split(" ")[0] + " · " +
-                         item.ev.pet + " · " + type.label;
-      if (item.ev.notes) {
-        const notes = document.createElement("div");
-        notes.className = "notes";
-        notes.textContent = item.ev.notes;
-        text.appendChild(notes);
-      }
-
-      const del = document.createElement("button");
-      del.textContent = "Delete";
-      del.addEventListener("click", () => deleteEvent(item.ev.id));
-
-      li.append(dot, text, del);
-      monthList.appendChild(li);
+    shown.filter(ev => eventOnDay(ev, ds)).forEach(ev => {
+      const type = TYPES[ev.type];
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.style.background = type.color;
+      chip.textContent = type.icon + " " + ev.pet;
+      chip.title = ev.pet + " · " + type.label + (ev.notes ? " · " + ev.notes : "");
+      cell.appendChild(chip);
+      monthEvents.push({ ev: ev, ds: ds });
     });
+
+    // Tapping a day fills the date box in the form
+    cell.addEventListener("click", () => { dateInput.value = ds; });
+    grid.appendChild(cell);
   }
 
-  function deleteEvent(id) {
-    const ev = events.find(e => e.id === id);
-    const extra = TYPES[ev.type].yearly ? " This removes it from every year." : "";
-    if (!confirm("Delete " + ev.pet + "'s " + TYPES[ev.type].label.toLowerCase() + "?" + extra)) return;
-    events = events.filter(e => e.id !== id);
-    saveEvents();
-    render();
+  // The list underneath (easier to read on a phone)
+  if (monthEvents.length === 0) {
+    const li = document.createElement("li");
+    li.textContent = "No events this month.";
+    monthList.appendChild(li);
   }
 
-  // 6. Set up the form and legend.
-  const legend = document.getElementById("legend");
-  Object.keys(TYPES).forEach(key => {
-    const option = document.createElement("option");
-    option.value = key;
-    option.textContent = TYPES[key].label;
-    typeSelect.appendChild(option);
+  monthEvents.forEach(item => {
+    const type = TYPES[item.ev.type];
+    const li = document.createElement("li");
 
-    const item = document.createElement("span");
-    item.style.setProperty("--c", TYPES[key].color);
-    item.textContent = TYPES[key].label;
-    legend.appendChild(item);
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.style.background = type.color;
+    dot.textContent = type.icon;
+
+    const text = document.createElement("span");
+    text.className = "text";
+    text.textContent = item.ds.slice(8) + " " + monthLabel.textContent.split(" ")[0] + " · " +
+                       item.ev.pet + " · " + type.label;
+    if (item.ev.notes) {
+      const notes = document.createElement("div");
+      notes.className = "notes";
+      notes.textContent = item.ev.notes;
+      text.appendChild(notes);
+    }
+
+    const del = document.createElement("button");
+    del.textContent = "Delete";
+    del.addEventListener("click", () => deleteEvent(item.ev.id));
+
+    li.append(dot, text, del);
+    monthList.appendChild(li);
   });
+}
 
-  dateInput.value = todayString();
-
-  document.getElementById("eventForm").addEventListener("submit", e => {
-    e.preventDefault();
-    const ev = {
-      id: Date.now(),
-      pet: document.getElementById("pet").value.trim(),
-      type: typeSelect.value,
-      date: dateInput.value,
-      notes: document.getElementById("notes").value.trim()
-    };
-    events.push(ev);
-    saveEvents();
-
-    // Jump to the month of the new event so you can see it
-    const [y, m] = ev.date.split("-").map(Number);
-    viewDate = new Date(y, m - 1, 1);
-    render();
-
-    document.getElementById("pet").value = "";
-    document.getElementById("notes").value = "";
-  });
-
-  // 7. Month navigation.
-  document.getElementById("prev").addEventListener("click", () => {
-    viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
-    render();
-  });
-  document.getElementById("next").addEventListener("click", () => {
-    viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
-    render();
-  });
-  document.getElementById("today").addEventListener("click", () => {
-    viewDate = new Date();
-    viewDate.setDate(1);
-    render();
-  });
-
+function deleteEvent(id) {
+  const ev = events.find(e => e.id === id);
+  const extra = TYPES[ev.type].yearly ? " This removes it from every year." : "";
+  if (!confirm("Delete " + ev.pet + "'s " + TYPES[ev.type].label.toLowerCase() + "?" + extra)) return;
+  events = events.filter(e => e.id !== id);
+  saveEvents();
   render();
+}
+
+// 7. Set up the form and legend.
+const legend = document.getElementById("legend");
+Object.keys(TYPES).forEach(key => {
+  const option = document.createElement("option");
+  option.value = key;
+  option.textContent = TYPES[key].icon + " " + TYPES[key].label;
+  typeSelect.appendChild(option);
+
+  const item = document.createElement("span");
+  const swatch = document.createElement("span");
+  swatch.className = "swatch";
+  swatch.style.setProperty("--c", TYPES[key].color);
+  swatch.textContent = TYPES[key].icon;
+  item.append(swatch, TYPES[key].label);
+  legend.appendChild(item);
+});
+
+dateInput.value = todayString();
+fillPetLists();
+
+document.getElementById("eventForm").addEventListener("submit", e => {
+  e.preventDefault();
+
+  // Work out which pet this event is for
+  let petName;
+  if (petSelect.value === NEW_PET) {
+    const typed = newPetInput.value.trim();
+    if (!typed) return;
+    // If the name already exists (ignoring capitals), reuse it instead of making a duplicate
+    petName = pets.find(p => p.toLowerCase() === typed.toLowerCase());
+    if (!petName) {
+      petName = typed;
+      pets.push(petName);
+      pets.sort((a, b) => a.localeCompare(b));
+      savePets();
+    }
+  } else {
+    petName = petSelect.value;
+  }
+
+  const ev = {
+    id: Date.now(),
+    pet: petName,
+    type: typeSelect.value,
+    date: dateInput.value,
+    notes: document.getElementById("notes").value.trim()
+  };
+  events.push(ev);
+  saveEvents();
+
+  // Jump to the month of the new event so you can see it
+  const [y, m] = ev.date.split("-").map(Number);
+  viewDate = new Date(y, m - 1, 1);
+
+  fillPetLists(petName);
+  newPetInput.value = "";
+  document.getElementById("notes").value = "";
+  render();
+});
+
+// 8. Month navigation.
+document.getElementById("prev").addEventListener("click", () => {
+  viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
+  render();
+});
+document.getElementById("next").addEventListener("click", () => {
+  viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
+  render();
+});
+document.getElementById("today").addEventListener("click", () => {
+  viewDate = new Date();
+  viewDate.setDate(1);
+  render();
+});
+
+render();
 </script>
 </body>
 </html>

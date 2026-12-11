@@ -127,6 +127,29 @@
   li button { padding: 4px 8px; font-size: 0.75rem; }
   .hint { color: var(--muted); font-size: 0.8rem; margin: 8px 0 0; }
 
+  /* Coming up and reminders */
+  li.soon .text { font-weight: 600; }
+  .remind { white-space: nowrap; }
+
+  /* Pet profile */
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; }
+  .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .profile-item h3 { margin: 0 0 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+  .profile-item p { margin: 0; font-size: 0.9rem; white-space: pre-wrap; }
+  .profile-item p.empty { color: var(--muted); font-style: italic; }
+  textarea {
+    font: inherit;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    resize: vertical;
+    min-height: 60px;
+    width: 100%;
+  }
+
   @media (max-width: 520px) {
     .cell { min-height: 58px; }
     .chip { font-size: 0.6rem; }
@@ -138,6 +161,12 @@
   <h1>🐾 Pet Calendar</h1>
 
   <p id="status" class="status" hidden></p>
+
+  <section class="card">
+    <h2>Coming up in the next 14 days</h2>
+    <ul id="upcomingList"></ul>
+    <p class="hint">Tap 📅 Remind me to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeating events are saved with their repeats.</p>
+  </section>
 
   <section class="card">
     <h2 id="formTitle">Add an event</h2>
@@ -206,6 +235,22 @@
     </div>
     <div class="grid" id="grid"></div>
     <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card" id="profileCard">
+    <div class="card-head">
+      <h2 id="profileTitle">Pet profile</h2>
+      <button type="button" id="editProfile" hidden>Edit profile</button>
+    </div>
+    <p class="hint" id="profileHint">Choose a pet under "Show" to see their profile.</p>
+    <div class="profile-grid" id="profileView" hidden></div>
+    <form id="profileForm" hidden>
+      <div class="full profile-grid" id="profileFields"></div>
+      <div class="full actions">
+        <button class="primary" type="submit">Save profile</button>
+        <button type="button" id="cancelProfile">Cancel</button>
+      </div>
+    </form>
   </section>
 
   <section class="card">
@@ -282,7 +327,15 @@ function rebuildPets() {
 // The type of a pet (Dog, Cat…), or "" if it hasn't been set
 function speciesOf(name) {
   const p = petDocs.find(p => p.name.toLowerCase() === name.toLowerCase());
-  return p ? p.species : "";
+  return p ? (p.species || "") : "";
+}
+// Everything saved about a pet (name, type and profile), or {} if nothing is saved yet
+function profileOf(name) {
+  return petDocs.find(p => p.name.toLowerCase() === name.toLowerCase()) || {};
+}
+// Where a pet's details are kept in the database
+function petId(name) {
+  return "p-" + encodeURIComponent(name.toLowerCase());
 }
 // How a pet appears in the dropdowns, e.g. "Mochi (Dog)"
 function petLabel(name) {
@@ -303,7 +356,7 @@ if (configured) {
     refresh();
   }, onError);
   onSnapshot(petsCol, snap => {
-    petDocs = snap.docs.map(d => ({ name: d.data().name, species: d.data().species || "" }));
+    petDocs = snap.docs.map(d => Object.assign({ species: "" }, d.data()));
     refresh();
   }, onError);
 
@@ -634,10 +687,266 @@ function render() {
     del.textContent = "Delete";
     del.addEventListener("click", () => deleteEvent(item.ev.id));
 
-    li.append(dot, text, doneLabel, edit, del);
+    li.append(dot, text, doneLabel, remindButton(item.ev), edit, del);
     monthList.appendChild(li);
   });
+
+  renderUpcoming(shown);
+  renderProfile();
 }
+
+// 6a. "Coming up": events in the next 14 days that haven't been ticked off.
+const upcomingList = document.getElementById("upcomingList");
+const UPCOMING_DAYS = 14;
+
+function renderUpcoming(shown) {
+  upcomingList.innerHTML = "";
+  const t = new Date();
+  const items = [];
+  for (let i = 0; i < UPCOMING_DAYS; i++) {
+    const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
+    const ds = dateString(d.getFullYear(), d.getMonth(), d.getDate());
+    shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds) && !isDone(ev, ds))
+         .forEach(ev => items.push({ ev: ev, ds: ds, d: d, inDays: i }));
+  }
+
+  if (items.length === 0) {
+    const li = document.createElement("li");
+    li.textContent = "Nothing in the next " + UPCOMING_DAYS + " days.";
+    upcomingList.appendChild(li);
+    return;
+  }
+
+  items.forEach(item => {
+    const type = TYPES[item.ev.type];
+    const li = document.createElement("li");
+    if (item.inDays <= 1) li.className = "soon";
+
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.style.background = type.color;
+    dot.textContent = type.icon;
+
+    const when = item.inDays === 0 ? "Today"
+               : item.inDays === 1 ? "Tomorrow"
+               : item.d.toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short" });
+    const text = document.createElement("span");
+    text.className = "text";
+    text.textContent = when + " · " + item.ev.pet + " · " + type.label;
+    if (item.ev.notes) {
+      const notes = document.createElement("div");
+      notes.className = "notes";
+      notes.textContent = item.ev.notes;
+      text.appendChild(notes);
+    }
+
+    li.append(dot, text, remindButton(item.ev));
+    upcomingList.appendChild(li);
+  });
+}
+
+// 6b. Reminders: save an event as a calendar file (.ics) that phones and computers can open.
+// The file includes the repeats and a reminder at 9am the day before.
+function remindButton(ev) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "remind";
+  b.textContent = "📅 Remind me";
+  b.title = "Save to your calendar with a reminder at 9am the day before";
+  b.addEventListener("click", () => downloadCalendarFile(ev));
+  return b;
+}
+
+function icsDate(ds) { return ds.replace(/-/g, ""); }
+function nextDay(ds) {
+  const [y, m, d] = ds.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+// Calendar files need commas, semicolons, backslashes and line breaks escaped
+function icsText(s) {
+  return String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+}
+// Calendar files keep lines short; longer lines carry on with a leading space
+function foldLine(line) {
+  const chars = Array.from(line);
+  if (chars.length <= 70) return line;
+  const parts = [];
+  for (let i = 0; i < chars.length; i += 70) parts.push(chars.slice(i, i + 70).join(""));
+  return parts.join("\r\n ");
+}
+
+// The repeat rule in calendar-file language, matching how this page repeats events
+function repeatRule(ev) {
+  if (TYPES[ev.type].yearly) return "FREQ=YEARLY";
+  const r = ev.repeat || "none";
+  if (r === "none") return "";
+  const n = Math.max(1, ev.interval || 1);
+  let rule = "FREQ=" + { daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY" }[r] + ";INTERVAL=" + n;
+  if (r === "weekly") {
+    const days = (ev.weekdays && ev.weekdays.length) ? ev.weekdays : [weekdayOf(ev.date)];
+    rule += ";WKST=SU;BYDAY=" + days.slice().sort((a, b) => a - b)
+      .map(i => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][i]).join(",");
+  }
+  if (r === "monthly") {
+    const sd = Number(ev.date.slice(8));
+    if (sd <= 28) {
+      rule += ";BYMONTHDAY=" + sd;
+    } else {
+      // e.g. the 31st: use the last day of shorter months, as the page does
+      const days = [];
+      for (let d = 28; d <= sd; d++) days.push(d);
+      rule += ";BYMONTHDAY=" + days.join(",") + ";BYSETPOS=-1";
+    }
+  }
+  if (ev.until) rule += ";UNTIL=" + icsDate(ev.until);
+  return rule;
+}
+
+// The first day the event actually happens. A weekly event set to Mon and Thu but starting on a
+// Friday first happens on the Monday, and calendar apps need the file to start on that day.
+function firstOccurrence(ev) {
+  let ds = ev.date;
+  for (let i = 0; i < 800; i++) {
+    if (eventOnDay(ev, ds)) return ds;
+    ds = nextDay(ds);
+  }
+  return ev.date;
+}
+
+function downloadCalendarFile(ev) {
+  const type = TYPES[ev.type];
+  const start = firstOccurrence(ev);
+  const title = type.icon + " " + ev.pet + " · " + type.label;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Pet Calendar//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    "UID:" + ev.id + "@petcalendar",
+    "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+    "DTSTART;VALUE=DATE:" + icsDate(start),
+    "DTEND;VALUE=DATE:" + icsDate(nextDay(start)),
+    "SUMMARY:" + icsText(title)
+  ];
+  const rule = repeatRule(ev);
+  if (rule) lines.push("RRULE:" + rule);
+  if (ev.notes) lines.push("DESCRIPTION:" + icsText(ev.notes));
+  lines.push(
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:" + icsText("Tomorrow: " + title),
+    "TRIGGER:-PT15H",   // 15 hours before midnight = 9am the day before
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  );
+
+  const blob = new Blob([lines.map(foldLine).join("\r\n") + "\r\n"], { type: "text/calendar" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = (ev.pet + "-" + type.label).replace(/[^A-Za-z0-9-]+/g, "-") + ".ics";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// 6c. Pet profile: likes, dislikes, allergies and so on, shown for the pet picked under "Show".
+const PROFILE_FIELDS = [
+  { key: "likes",     label: "Likes",                      hint: "e.g. Head scratches, cardboard boxes" },
+  { key: "dislikes",  label: "Dislikes",                   hint: "e.g. Being picked up, loud noises" },
+  { key: "allergies", label: "Allergies",                  hint: "e.g. None known" },
+  { key: "foods",     label: "Favourite foods",            hint: "e.g. Coriander, banana (as a treat)" },
+  { key: "behaviour", label: "Behaviour",                  hint: "e.g. Shy with strangers, thumps when scared" },
+  { key: "habits",    label: "Toilet and drinking habits", hint: "e.g. Litter trained, drinks from a bowl" }
+];
+
+const profileTitle = document.getElementById("profileTitle");
+const profileHint = document.getElementById("profileHint");
+const profileView = document.getElementById("profileView");
+const profileForm = document.getElementById("profileForm");
+const profileFields = document.getElementById("profileFields");
+const editProfileBtn = document.getElementById("editProfile");
+let profileEditingFor = null;   // the pet whose profile is open for editing
+
+PROFILE_FIELDS.forEach(f => {
+  const l = document.createElement("label");
+  l.textContent = f.label;
+  const t = document.createElement("textarea");
+  t.id = "profile-" + f.key;
+  t.maxLength = 300;
+  t.placeholder = f.hint;
+  l.appendChild(t);
+  profileFields.appendChild(l);
+});
+
+function renderProfile() {
+  const name = viewPet.value;
+  if (!name || name === "all") {
+    profileTitle.textContent = "Pet profile";
+    profileHint.hidden = false;
+    profileView.hidden = true;
+    profileForm.hidden = true;
+    editProfileBtn.hidden = true;
+    profileEditingFor = null;
+    return;
+  }
+  // Switching to another pet closes an unsaved edit
+  if (profileEditingFor && profileEditingFor !== name) profileEditingFor = null;
+
+  const p = profileOf(name);
+  profileTitle.textContent = petLabel(name) + "'s profile";
+  profileHint.hidden = true;
+  const editing = profileEditingFor === name;
+  profileForm.hidden = !editing;
+  profileView.hidden = editing;
+  editProfileBtn.hidden = editing;
+
+  profileView.innerHTML = "";
+  PROFILE_FIELDS.forEach(f => {
+    const box = document.createElement("div");
+    box.className = "profile-item";
+    const h = document.createElement("h3");
+    h.textContent = f.label;
+    const v = document.createElement("p");
+    v.textContent = p[f.key] || "Not added yet";
+    if (!p[f.key]) v.className = "empty";
+    box.append(h, v);
+    profileView.appendChild(box);
+  });
+}
+
+editProfileBtn.addEventListener("click", () => {
+  const name = viewPet.value;
+  if (name === "all") return;
+  const p = profileOf(name);
+  PROFILE_FIELDS.forEach(f => { document.getElementById("profile-" + f.key).value = p[f.key] || ""; });
+  profileEditingFor = name;
+  renderProfile();
+});
+
+document.getElementById("cancelProfile").addEventListener("click", () => {
+  profileEditingFor = null;
+  renderProfile();
+});
+
+profileForm.addEventListener("submit", e => {
+  e.preventDefault();
+  const name = profileEditingFor;
+  if (!name) return;
+  if (!configured) {
+    alert("The shared calendar isn't connected yet, so this profile can't be saved.");
+    return;
+  }
+  const data = { name: profileOf(name).name || name };
+  PROFILE_FIELDS.forEach(f => { data[f.key] = document.getElementById("profile-" + f.key).value.trim(); });
+  setDoc(doc(petsCol, petId(name)), data, { merge: true }).catch(onError);
+  profileEditingFor = null;
+  renderProfile();
+});
 
 function deleteEvent(id) {
   const ev = events.find(e => e.id === id);
@@ -737,10 +1046,10 @@ deletePetBtn.addEventListener("click", () => {
   if (name === "all" || !configured) return;
   const theirs = events.filter(e => e.pet.toLowerCase() === name.toLowerCase());
   const count = theirs.length ? " and their " + theirs.length + " event" + (theirs.length === 1 ? "" : "s") : "";
-  if (!confirm("Delete " + name + count + "? This is deleted for everyone and can't be undone.")) return;
+  if (!confirm("Delete " + name + count + " and their profile? This is deleted for everyone and can't be undone.")) return;
   if (editingId && theirs.some(e => e.id === editingId)) exitEdit();
   theirs.forEach(e => deleteDoc(doc(eventsCol, e.id)).catch(onError));
-  deleteDoc(doc(petsCol, "p-" + encodeURIComponent(name.toLowerCase()))).catch(onError);
+  deleteDoc(doc(petsCol, petId(name))).catch(onError);
   viewPet.value = "all";
   render();
 });
@@ -800,7 +1109,7 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     species = species.charAt(0).toUpperCase() + species.slice(1);
   }
   if (isNewPet || species) {
-    setDoc(doc(petsCol, "p-" + encodeURIComponent(petName.toLowerCase())),
+    setDoc(doc(petsCol, petId(petName)),
            { name: petName, species: species }, { merge: true }).catch(onError);
   }
 

@@ -125,6 +125,10 @@
   li .text { flex: 1; }
   li .notes { color: var(--muted); font-size: 0.8rem; }
   li button { padding: 4px 8px; font-size: 0.75rem; }
+  .about summary { font-weight: 600; cursor: pointer; }
+  .about h3 { font-size: 0.9rem; margin: 14px 0 4px; }
+  .about ul { list-style: disc; padding-left: 20px; }
+  .about li { display: list-item; border: none; padding: 2px 0; }
   .hint { color: var(--muted); font-size: 0.8rem; margin: 8px 0 0; }
 
   /* Coming up and reminders */
@@ -163,6 +167,53 @@
   <h1>🐾 Pet Calendar</h1>
 
   <p id="status" class="status" hidden></p>
+
+  <details class="card about">
+    <summary>About this calendar</summary>
+
+    <h3>Your pets</h3>
+    <ul>
+      <li>Add a pet the first time you create an event for them: type their name and pick what kind of pet they are (dog, cat, rabbit, and more, or type your own).</li>
+      <li>After that, just pick them from the list.</li>
+      <li>Use <strong>Show</strong> to see one pet at a time, or all of them together.</li>
+    </ul>
+
+    <h3>Pet profiles</h3>
+    <ul>
+      <li>Choose a pet under <strong>Show</strong> to see their profile.</li>
+      <li>Record their likes, dislikes, allergies, favourite foods, behaviour, and toilet and drinking habits.</li>
+      <li>Add a profile photo. Big photos are shrunk automatically so they load quickly.</li>
+    </ul>
+
+    <h3>Events</h3>
+    <ul>
+      <li>Seven event types, each with its own colour and icon: 🎂 Birthday, 🏠 Adoption day, 🩺 Vet visit, 💉 Vaccination, 💊 Medication, 🛁 Grooming, 🍽️ Feeding.</li>
+      <li>Add a short note to any event, like "Dr Tan, 3pm".</li>
+      <li>Tap a day on the calendar to fill in its date.</li>
+      <li>Edit or delete any event from the list under the calendar.</li>
+    </ul>
+
+    <h3>Repeating events</h3>
+    <ul>
+      <li>Birthdays and adoption days repeat every year on their own.</li>
+      <li>Other events can repeat daily, weekly or monthly, every so many days, weeks or months.</li>
+      <li>Weekly events can fall on chosen days, like Mon, Wed and Fri for medication.</li>
+      <li>Set an end date if the repeat should stop.</li>
+    </ul>
+
+    <h3>Staying on track</h3>
+    <ul>
+      <li><strong>Coming up</strong> lists everything in the next 14 days, with today and tomorrow highlighted.</li>
+      <li>Tick <strong>Done</strong> on an event to mark it off. It drops off the Coming up list.</li>
+      <li>Tap <strong>📅 Remind me</strong> to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it.</li>
+    </ul>
+
+    <h3>Sharing</h3>
+    <ul>
+      <li>Everyone with the link sees the same calendar, and changes show up for everyone within a moment.</li>
+      <li>Only share the link with people you trust, as they can add, edit and delete events too.</li>
+    </ul>
+  </details>
 
   <section class="card">
     <h2>Coming up in the next 14 days</h2>

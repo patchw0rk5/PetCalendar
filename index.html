@@ -138,6 +138,8 @@
   .profile-item h3 { margin: 0 0 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
   .profile-item p { margin: 0; font-size: 0.9rem; white-space: pre-wrap; }
   .profile-item p.empty { color: var(--muted); font-style: italic; }
+  .pet-photo { width: 120px; height: 120px; object-fit: cover; border-radius: 50%; border: 1px solid var(--border); display: block; margin-bottom: 12px; }
+  .photo-field { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
   textarea {
     font: inherit;
     padding: 8px;
@@ -243,8 +245,16 @@
       <button type="button" id="editProfile" hidden>Edit profile</button>
     </div>
     <p class="hint" id="profileHint">Choose a pet under "Show" to see their profile.</p>
+    <img class="pet-photo" id="profilePhoto" alt="" hidden>
     <div class="profile-grid" id="profileView" hidden></div>
     <form id="profileForm" hidden>
+      <div class="full photo-field">
+        <img class="pet-photo" id="photoPreview" alt="Photo preview" hidden>
+        <label>Photo
+          <input type="file" id="photoInput" accept="image/*">
+        </label>
+        <button type="button" id="removePhoto" hidden>Remove photo</button>
+      </div>
       <div class="full profile-grid" id="profileFields"></div>
       <div class="full actions">
         <button class="primary" type="submit">Save profile</button>
@@ -871,6 +881,53 @@ const profileForm = document.getElementById("profileForm");
 const profileFields = document.getElementById("profileFields");
 const editProfileBtn = document.getElementById("editProfile");
 let profileEditingFor = null;   // the pet whose profile is open for editing
+const profilePhoto = document.getElementById("profilePhoto");
+const photoInput = document.getElementById("photoInput");
+const photoPreview = document.getElementById("photoPreview");
+const removePhotoBtn = document.getElementById("removePhoto");
+let photoDraft = "";            // the photo shown in the edit form, as a data URL ("" for none)
+
+function showPhotoDraft() {
+  photoPreview.src = photoDraft;
+  photoPreview.hidden = !photoDraft;
+  removePhotoBtn.hidden = !photoDraft;
+}
+
+// Shrinks a photo to at most 400px on its longest side and returns it as a JPEG data URL.
+// shortcut: photos live inside the pet's database entry (1 MB limit), move to Firebase Storage if full-size photos are needed
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 400 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL("image/jpeg", 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error("not an image")); };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+photoInput.addEventListener("change", async () => {
+  const file = photoInput.files[0];
+  if (!file) return;
+  try {
+    photoDraft = await shrinkPhoto(file);
+  } catch {
+    alert("That file couldn't be opened as a photo. Try a JPG or PNG.");
+  }
+  photoInput.value = "";
+  showPhotoDraft();
+});
+
+removePhotoBtn.addEventListener("click", () => {
+  photoDraft = "";
+  showPhotoDraft();
+});
 
 PROFILE_FIELDS.forEach(f => {
   const l = document.createElement("label");
@@ -891,6 +948,7 @@ function renderProfile() {
     profileView.hidden = true;
     profileForm.hidden = true;
     editProfileBtn.hidden = true;
+    profilePhoto.hidden = true;
     profileEditingFor = null;
     return;
   }
@@ -904,6 +962,9 @@ function renderProfile() {
   profileForm.hidden = !editing;
   profileView.hidden = editing;
   editProfileBtn.hidden = editing;
+  profilePhoto.src = p.photo || "";
+  profilePhoto.alt = "Photo of " + name;
+  profilePhoto.hidden = editing || !p.photo;
 
   profileView.innerHTML = "";
   PROFILE_FIELDS.forEach(f => {
@@ -924,6 +985,8 @@ editProfileBtn.addEventListener("click", () => {
   if (name === "all") return;
   const p = profileOf(name);
   PROFILE_FIELDS.forEach(f => { document.getElementById("profile-" + f.key).value = p[f.key] || ""; });
+  photoDraft = p.photo || "";
+  showPhotoDraft();
   profileEditingFor = name;
   renderProfile();
 });
@@ -941,7 +1004,7 @@ profileForm.addEventListener("submit", e => {
     alert("The shared calendar isn't connected yet, so this profile can't be saved.");
     return;
   }
-  const data = { name: profileOf(name).name || name };
+  const data = { name: profileOf(name).name || name, photo: photoDraft };
   PROFILE_FIELDS.forEach(f => { data[f.key] = document.getElementById("profile-" + f.key).value.trim(); });
   setDoc(doc(petsCol, petId(name)), data, { merge: true }).catch(onError);
   profileEditingFor = null;

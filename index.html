@@ -219,7 +219,7 @@
   <section class="card">
     <h2 id="upcomingTitle">Coming up in the next 14 days</h2>
     <ul id="upcomingList"></ul>
-    <p class="hint">Tap 📅 Remind me to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeating events are saved with their repeats.</p>
+    <p class="hint">Tap 📅 Remind me to add an event to your phone or computer's calendar.</p>
   </section>
 
   <section class="card">
@@ -269,7 +269,7 @@
         <button type="button" id="cancelEdit" hidden>Cancel</button>
       </div>
     </form>
-    <p class="hint">Everyone with this link sees the same calendar, and changes appear for everyone within a moment. Type each pet's name once. After that, pick them from the list. Birthdays and adoption days repeat every year automatically. Tap a day in the calendar to fill in its date.</p>
+    <p class="hint">Tap a day on the calendar to fill in its date. More tips are under About this calendar.</p>
   </section>
 
   <section class="card">
@@ -499,6 +499,13 @@ function daysBetween(a, b) {
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// How a date is shown on the page, e.g. "Fri, 5 Dec" (or "Fri, 5 Dec 2026" with the year)
+function niceDate(ds, withYear) {
+  const [y, m, d] = ds.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-SG",
+    { weekday: "short", day: "numeric", month: "short", year: withYear ? "numeric" : undefined });
+}
+
 // Day of the week (0 = Sunday) for a "YYYY-MM-DD" string
 function weekdayOf(ds) {
   const [y, m, d] = ds.split("-").map(Number);
@@ -549,7 +556,7 @@ function repeatText(ev) {
   if (ev.repeat === "weekly" && ev.weekdays && ev.weekdays.length) {
     text += " on " + ev.weekdays.slice().sort((a, b) => a - b).map(i => DAY_NAMES[i]).join(", ");
   }
-  if (ev.until) text += " until " + ev.until;
+  if (ev.until) text += " until " + niceDate(ev.until, true);
   return text;
 }
 
@@ -673,7 +680,7 @@ function render() {
   const firstWeekday = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const today = todayString();
-  const shown = events.filter(ev => viewPet.value === "all" || ev.pet === viewPet.value);
+  const shown = events.filter(ev => viewPet.value === "all" || ev.pet.toLowerCase() === viewPet.value.toLowerCase());
   deletePetBtn.hidden = viewPet.value === "all";
 
   monthLabel.textContent = viewDate.toLocaleString("en-SG", { month: "long", year: "numeric" });
@@ -734,7 +741,7 @@ function render() {
 
     const text = document.createElement("span");
     text.className = "text";
-    text.textContent = item.ds.slice(8) + " " + monthLabel.textContent.split(" ")[0] + " · " +
+    text.textContent = niceDate(item.ds) + " · " +
                        item.ev.pet + " · " + type.label;
     const detail = [repeatText(item.ev), item.ev.notes].filter(Boolean).join(" · ");
     if (detail) {
@@ -777,7 +784,7 @@ function renderUpcoming(shown) {
     const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
     const ds = dateString(d.getFullYear(), d.getMonth(), d.getDate());
     shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds) && !isDone(ev, ds))
-         .forEach(ev => items.push({ ev: ev, ds: ds, d: d, inDays: i }));
+         .forEach(ev => items.push({ ev: ev, ds: ds, inDays: i }));
   }
 
   if (items.length === 0) {
@@ -799,7 +806,7 @@ function renderUpcoming(shown) {
 
     const when = item.inDays === 0 ? "Today"
                : item.inDays === 1 ? "Tomorrow"
-               : item.d.toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short" });
+               : niceDate(item.ds);
     const text = document.createElement("span");
     text.className = "text";
     text.textContent = when + " · " + item.ev.pet + " · " + type.label;
@@ -1016,7 +1023,7 @@ function renderProfile() {
   if (profileEditingFor && profileEditingFor !== name) profileEditingFor = null;
 
   const p = profileOf(name);
-  profileTitle.textContent = petLabel(name) + "'s profile";
+  profileTitle.textContent = name + "'s profile";
   profileHint.hidden = true;
   const editing = profileEditingFor === name;
   profileForm.hidden = !editing;
@@ -1027,7 +1034,7 @@ function renderProfile() {
   profilePhoto.hidden = editing || !p.photo;
 
   profileView.innerHTML = "";
-  PROFILE_FIELDS.forEach(f => {
+  [{ key: "species", label: "Pet type" }].concat(PROFILE_FIELDS).forEach(f => {
     const box = document.createElement("div");
     box.className = "profile-item";
     const h = document.createElement("h3");

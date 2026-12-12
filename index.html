@@ -176,6 +176,7 @@
       <li>Add a pet the first time you create an event for them: type their name and pick what kind of pet they are (dog, cat, rabbit, and more, or type your own).</li>
       <li>After that, just pick them from the list.</li>
       <li>Use <strong>Show</strong> to see one pet at a time, or all of them together.</li>
+      <li>With a pet chosen under Show, <strong>Delete this pet</strong> removes them, their profile and all their events.</li>
     </ul>
 
     <h3>Pet profiles</h3>
@@ -187,10 +188,10 @@
 
     <h3>Events</h3>
     <ul>
-      <li>Seven event types, each with its own colour and icon: 🎂 Birthday, 🏠 Adoption day, 🩺 Vet visit, 💉 Vaccination, 💊 Medication, 🛁 Grooming, 🍽️ Feeding.</li>
+      <li>Seven event types, each with its own colour and icon: 🏠 Adoption day, 🎂 Birthday, 🍽️ Feeding, 🛁 Grooming, 💊 Medication, 💉 Vaccination, 🩺 Vet visit.</li>
       <li>Add a short note to any event, like "Dr Tan, 3pm".</li>
       <li>Tap a day on the calendar to fill in its date.</li>
-      <li>Edit or delete any event from the list under the calendar.</li>
+      <li>Edit or delete any event from <strong>This month's events</strong>, at the bottom of the page. Deleting a repeating event removes every repeat. To skip just one day, tick <strong>Done</strong> instead.</li>
     </ul>
 
     <h3>Repeating events</h3>
@@ -203,9 +204,9 @@
 
     <h3>Staying on track</h3>
     <ul>
-      <li><strong>Coming up</strong> lists everything in the next 14 days, with today and tomorrow highlighted.</li>
-      <li>Tick <strong>Done</strong> on an event to mark it off. It drops off the Coming up list.</li>
-      <li>Tap <strong>📅 Remind me</strong> to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it.</li>
+      <li><strong>Coming up</strong> lists the next 14 days, with today and tomorrow highlighted. It follows <strong>Show</strong>, so it lists all pets or just the one you've chosen.</li>
+      <li>Tick <strong>Done</strong> on an event, in Coming up or This month's events, to mark it off. It drops off the Coming up list.</li>
+      <li>Tap <strong>📅 Remind me</strong> to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
     </ul>
 
     <h3>Sharing</h3>
@@ -216,7 +217,7 @@
   </details>
 
   <section class="card">
-    <h2>Coming up in the next 14 days</h2>
+    <h2 id="upcomingTitle">Coming up in the next 14 days</h2>
     <ul id="upcomingList"></ul>
     <p class="hint">Tap 📅 Remind me to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeating events are saved with their repeats.</p>
   </section>
@@ -508,7 +509,7 @@ function weekdayOf(ds) {
 // Birthdays and adoption days repeat yearly. Other events can repeat every N days, weeks or months,
 // and weekly events can be limited to chosen weekdays.
 function eventOnDay(ev, ds) {
-  if (TYPES[ev.type].yearly) return ev.date === ds || ev.date.slice(5) === ds.slice(5);
+  if (TYPES[ev.type].yearly) return ds >= ev.date && ev.date.slice(5) === ds.slice(5);
 
   const repeat = ev.repeat || "none";
   if (repeat === "none") return ev.date === ds;
@@ -559,6 +560,18 @@ function isDone(ev, ds) {
 function toggleDone(id, ds, checked) {
   if (!configured) return;
   updateDoc(doc(eventsCol, id), { done: checked ? arrayUnion(ds) : arrayRemove(ds) }).catch(onError);
+}
+
+// A "Done" tick box for one day of an event
+function doneToggle(ev, ds) {
+  const label = document.createElement("label");
+  label.className = "donebox";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = isDone(ev, ds);
+  box.addEventListener("change", () => toggleDone(ev.id, ds, box.checked));
+  label.append(box, "Done");
+  return label;
 }
 
 // 5. Pet dropdowns.
@@ -731,14 +744,8 @@ function render() {
       text.appendChild(notes);
     }
 
-    const doneLabel = document.createElement("label");
-    doneLabel.className = "donebox";
-    const doneBox = document.createElement("input");
-    doneBox.type = "checkbox";
-    doneBox.checked = isDone(item.ev, item.ds);
-    doneBox.addEventListener("change", () => toggleDone(item.ev.id, item.ds, doneBox.checked));
-    doneLabel.append(doneBox, "Done");
-    if (doneBox.checked) text.classList.add("is-done");
+    const doneLabel = doneToggle(item.ev, item.ds);
+    if (isDone(item.ev, item.ds)) text.classList.add("is-done");
 
     const edit = document.createElement("button");
     edit.textContent = "Edit";
@@ -762,6 +769,8 @@ const UPCOMING_DAYS = 14;
 
 function renderUpcoming(shown) {
   upcomingList.innerHTML = "";
+  document.getElementById("upcomingTitle").textContent = "Coming up in the next " + UPCOMING_DAYS + " days" +
+    (viewPet.value === "all" ? "" : " for " + viewPet.value);
   const t = new Date();
   const items = [];
   for (let i = 0; i < UPCOMING_DAYS; i++) {
@@ -801,7 +810,7 @@ function renderUpcoming(shown) {
       text.appendChild(notes);
     }
 
-    li.append(dot, text, remindButton(item.ev));
+    li.append(dot, text, doneToggle(item.ev, item.ds), remindButton(item.ev));
     upcomingList.appendChild(li);
   });
 }

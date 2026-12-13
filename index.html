@@ -126,6 +126,9 @@
   li .notes { color: var(--muted); font-size: 0.8rem; }
   li button { padding: 4px 8px; font-size: 0.75rem; }
   .about summary { font-weight: 600; cursor: pointer; }
+  .fold summary { cursor: pointer; }
+  .fold summary h2 { display: inline; margin: 0; }
+  .fold[open] summary { margin-bottom: 10px; }
   .about h3 { font-size: 0.9rem; margin: 14px 0 4px; }
   .about ul { list-style: disc; padding-left: 20px; }
   .about li { display: list-item; border: none; padding: 2px 0; }
@@ -216,14 +219,14 @@
     </ul>
   </details>
 
-  <section class="card">
-    <h2 id="upcomingTitle">Coming up in the next 7 days</h2>
+  <details class="card fold" open>
+    <summary><h2 id="upcomingTitle">Coming up in the next 7 days</h2></summary>
     <ul id="upcomingList"></ul>
     <p class="hint">Tap 📅 Remind me to add an event to your phone or computer's calendar.</p>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2 id="formTitle">Add an event</h2>
+  <details class="card fold" id="formCard">
+    <summary><h2 id="formTitle">Add an event</h2></summary>
     <form id="eventForm">
       <label>Pet
         <select id="petSelect"></select>
@@ -270,7 +273,7 @@
       </div>
     </form>
     <p class="hint">Tap a day on the calendar to fill in its date. More tips are under About this calendar.</p>
-  </section>
+  </details>
 
   <section class="card">
     <div class="filter">
@@ -320,10 +323,10 @@
     </form>
   </section>
 
-  <section class="card">
-    <h2>This month's events</h2>
+  <details class="card fold">
+    <summary><h2>This month's events</h2></summary>
     <ul id="monthList"></ul>
-  </section>
+  </details>
 </main>
 
 <script type="module">
@@ -1172,6 +1175,7 @@ function startEdit(id) {
   formTitle.textContent = "Edit event";
   submitBtn.textContent = "Save changes";
   cancelBtn.hidden = false;
+  document.getElementById("formCard").open = true;
   document.getElementById("eventForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 

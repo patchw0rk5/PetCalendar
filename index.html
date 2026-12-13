@@ -72,7 +72,7 @@
   /* Calendar header */
   .nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
   .nav h2 { margin: 0; flex: 1; text-align: center; font-size: 1.2rem; }
-  .filter { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.85rem; color: var(--muted); }
+  .filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.85rem; color: var(--muted); }
   .filter select { flex: 1; max-width: 220px; }
 
   /* Calendar grid */
@@ -204,8 +204,8 @@
 
     <h3>Staying on track</h3>
     <ul>
-      <li><strong>Coming up</strong> lists the next 14 days, with today and tomorrow highlighted. It follows <strong>Show</strong>, so it lists all pets or just the one you've chosen.</li>
-      <li>Tick <strong>Done</strong> on an event, in Coming up or This month's events, to mark it off. It drops off the Coming up list.</li>
+      <li><strong>Coming up</strong> lists the next 7 days, with today and tomorrow highlighted. It follows <strong>Show</strong>, so it lists all pets or just the one you've chosen.</li>
+      <li>Tick <strong>Done</strong> on an event, in Coming up or This month's events, to mark it off. It drops off the Coming up list, and the calendar hides it too. Set <strong>Done events</strong> to Show to see ticked-off events again, or to untick one.</li>
       <li>Tap <strong>📅 Remind me</strong> to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
     </ul>
 
@@ -217,7 +217,7 @@
   </details>
 
   <section class="card">
-    <h2 id="upcomingTitle">Coming up in the next 14 days</h2>
+    <h2 id="upcomingTitle">Coming up in the next 7 days</h2>
     <ul id="upcomingList"></ul>
     <p class="hint">Tap 📅 Remind me to add an event to your phone or computer's calendar.</p>
   </section>
@@ -276,6 +276,11 @@
     <div class="filter">
       <label for="viewPet" style="flex-direction:row; align-items:center; gap:8px;">Show:</label>
       <select id="viewPet"></select>
+      <label for="showDone" style="flex-direction:row; align-items:center; gap:8px;">Done events:</label>
+      <select id="showDone">
+        <option value="hide">Hide</option>
+        <option value="show">Show</option>
+      </select>
       <button type="button" id="deletePet" hidden>Delete this pet</button>
     </div>
     <div class="nav">
@@ -642,6 +647,8 @@ petSelect.addEventListener("change", () => {
   if (petSelect.value === NEW_PET) newPetInput.focus();
 });
 viewPet.addEventListener("change", render);
+const showDone = document.getElementById("showDone");
+showDone.addEventListener("change", render);
 speciesSelect.addEventListener("change", updateNewPetField);
 
 // Repeat options: hidden for birthdays and adoption days (they repeat yearly on their own),
@@ -706,7 +713,7 @@ function render() {
     num.textContent = day;
     cell.appendChild(num);
 
-    shown.filter(ev => eventOnDay(ev, ds)).forEach(ev => {
+    shown.filter(ev => eventOnDay(ev, ds) && (showDone.value === "show" || !isDone(ev, ds))).forEach(ev => {
       const type = TYPES[ev.type];
       const chip = document.createElement("span");
       chip.className = "chip";
@@ -770,9 +777,9 @@ function render() {
   renderProfile();
 }
 
-// 6a. "Coming up": events in the next 14 days that haven't been ticked off.
+// 6a. "Coming up": events in the next 7 days that haven't been ticked off.
 const upcomingList = document.getElementById("upcomingList");
-const UPCOMING_DAYS = 14;
+const UPCOMING_DAYS = 7;
 
 function renderUpcoming(shown) {
   upcomingList.innerHTML = "";

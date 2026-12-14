@@ -170,6 +170,8 @@
   .about summary { font-weight: 600; cursor: pointer; }
   .fold summary { cursor: pointer; }
   .fold summary h2 { display: inline; margin: 0; }
+  .summary-line { display: block; margin: 4px 0 0 18px; color: var(--muted); font-size: 0.9rem; }
+  .fold[open] .summary-line { display: none; }
   .fold[open] summary { margin-bottom: 10px; }
   .about h3 { font-size: 0.9rem; margin: 14px 0 4px; }
   .about ul { list-style: disc; padding-left: 20px; }
@@ -217,6 +219,25 @@
   .pet-btn[aria-pressed="true"] { color: var(--text); font-weight: 600; }
   .pet-btn[aria-pressed="true"] .face { border: 3px solid var(--sun); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
   .pet-btn span:last-child { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Moments: a photo timeline per pet */
+  .moment { border-top: 1px solid var(--border); padding: 14px 0; }
+  .moment:first-child { border-top: none; padding-top: 4px; }
+  .moment-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .moment h3 { margin: 0; font-size: 1rem; }
+  .moment time { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+  .moment p { margin: 4px 0 0; white-space: pre-wrap; font-size: 0.9rem; }
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-top: 8px; }
+  .photo-grid button { padding: 0; border: none; background: none; min-height: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; }
+  .photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .moment-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .prompt-card { display: flex; align-items: center; gap: 12px; border-color: var(--sun); }
+  .prompt-card p { flex: 1; margin: 0; }
+  dialog.viewer { border: none; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; }
+  dialog.viewer::backdrop { background: rgba(0, 0, 0, 0.9); }
+  dialog.viewer img { max-width: 100vw; max-height: 90vh; display: block; }
+  dialog.viewer button { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: 12px; width: 44px; height: 44px;
+                         border-radius: 50%; border: none; background: rgba(255,255,255,0.2); color: #fff; font-size: 1.2rem; }
 
   /* Weight */
   .weight-now { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.8rem; font-weight: 700; margin: 0; }
@@ -289,8 +310,10 @@
   <p id="status" class="status" hidden></p>
 
 
+  <div id="momentPrompts" data-tab="today"></div>
+
   <details class="card fold" data-tab="today">
-    <summary><h2 id="upcomingTitle">Next 7 days</h2></summary>
+    <summary><h2 id="upcomingTitle">Next 7 days</h2><span class="summary-line" id="upcomingSummary"></span></summary>
     <ul id="upcomingList"></ul>
     <p class="hint">Tap 📅 to add an event to your phone or computer's calendar, with a reminder the day before.</p>
   </details>
@@ -323,6 +346,14 @@
         <button type="button" id="cancelProfile">Cancel</button>
       </div>
     </form>
+  </section>
+
+  <section class="card owner-only" id="momentsCard" data-tab="pets" hidden>
+    <div class="card-head">
+      <h2 id="momentsTitle">Moments</h2>
+      <button type="button" class="primary" id="addMoment">Add a moment</button>
+    </div>
+    <div id="momentsList"></div>
   </section>
 
   <section class="card" id="weightCard" data-tab="pets" hidden>
@@ -469,6 +500,12 @@
       <li>Tap <strong>📅</strong> next to an event to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
     </ul>
 
+    <h3>Moments</h3>
+    <ul>
+      <li>Save milestones with up to 4 photos each under <strong>Pets</strong>, or tap 📷 next to any event in This month's events.</li>
+      <li>On a birthday or adoption day, Today offers to add a photo.</li>
+    </ul>
+
     <h3>Weight and spending</h3>
     <ul>
       <li>With a pet chosen at the top, log their weight to see the trend, and log vet bills, food and supplies to see this month's and this year's spending.</li>
@@ -488,6 +525,36 @@
     </ul>
   </details>
 </main>
+
+<dialog class="sheet owner-only" id="momentSheet" aria-labelledby="momentSheetTitle">
+  <div class="sheet-head">
+    <button type="button" class="link" id="cancelMoment">Cancel</button>
+    <h2 id="momentSheetTitle">New moment</h2>
+    <button class="primary" type="submit" form="momentForm" id="saveMoment">Save</button>
+  </div>
+  <form id="momentForm">
+    <label>Pet <select id="momentPet"></select></label>
+    <label>Date <input type="date" id="momentDate" required></label>
+    <label class="full">What happened
+      <input id="momentTitle" maxlength="60" required placeholder="e.g. First time at the beach">
+    </label>
+    <label class="full">Note (optional)
+      <textarea id="momentNote" maxlength="500" placeholder="e.g. Ran straight for the water, then changed her mind"></textarea>
+    </label>
+    <div class="full">
+      <label>Photos (up to 4)
+        <input type="file" id="momentFiles" accept="image/*" multiple>
+      </label>
+      <div class="photo-grid" id="momentPreview"></div>
+    </div>
+  </form>
+  <p class="hint">Photos are shrunk to phone-screen size so they load quickly and stay free to store.</p>
+</dialog>
+
+<dialog class="viewer" id="photoViewer" aria-label="Photo">
+  <img id="viewerImg" alt="">
+  <button type="button" id="closeViewer" aria-label="Close photo">✕</button>
+</dialog>
 
 <nav class="tabbar owner-only" aria-label="Sections">
   <button type="button" data-go="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Today</span></button>
@@ -527,6 +594,7 @@ function onError(e) {
 const configured = !firebaseConfig.apiKey.startsWith("PASTE");
 let eventsCol = null;
 let petsCol = null;
+let momentsCol = null;
 if (configured) {
   // Keeps a copy on the phone, so the app opens and ticks save without signal, then sync later
   const db = initializeFirestore(initializeApp(firebaseConfig),
@@ -534,6 +602,7 @@ if (configured) {
   // Lab copy: its own collections, so experiments never touch the live calendar
   eventsCol = collection(db, "lab-events");
   petsCol = collection(db, "lab-pets");
+  momentsCol = collection(db, "lab-moments");
 } else {
   showStatus("The shared calendar isn't connected yet. Add your Firebase details to index.html to turn it on.");
 }
@@ -553,6 +622,7 @@ const TYPES = {
 // 2. Events and pets now live online. These lists are kept up to date automatically.
 let events = [];     // every event, from the "events" collection
 let petDocs = [];    // pet names saved in the "pets" collection
+let moments = [];    // milestones with photos, from the "moments" collection
 let pets = [];       // all pet names (saved pets plus any used in events), sorted
 let pendingPet = null;
 
@@ -594,6 +664,11 @@ if (configured) {
     events = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
     showStatus("");
     refresh();
+  }, onError);
+  // shortcut: loads every moment with its photos; page by pet if albums grow past a few hundred
+  onSnapshot(momentsCol, snap => {
+    moments = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+    render();
   }, onError);
   onSnapshot(petsCol, snap => {
     petDocs = snap.docs.map(d => Object.assign({ species: "" }, d.data()));
@@ -971,7 +1046,15 @@ function render() {
     del.textContent = "Delete";
     del.addEventListener("click", () => deleteEvent(item.ev.id));
 
-    li.append(dot, text, doneLabel, remindButton(item.ev), edit, del);
+    const linked = moments.filter(m => m.eventId === item.ev.id && m.date === item.ds).length;
+    const cam = document.createElement("button");
+    cam.type = "button";
+    cam.textContent = linked ? "📷 " + linked : "📷";
+    cam.title = "Add a moment with photos for this day";
+    cam.setAttribute("aria-label", "Add photos for " + item.ev.pet + "'s " + type.label.toLowerCase() + " on " + niceDate(item.ds));
+    cam.addEventListener("click", () => openMoment({ pet: item.ev.pet, date: item.ds, title: type.label, eventId: item.ev.id }));
+
+    li.append(dot, text, doneLabel, remindButton(item.ev), cam, edit, del);
     monthList.appendChild(li);
   });
 
@@ -980,6 +1063,8 @@ function render() {
   renderPetRow();
   renderWeight();
   renderSpending();
+  renderMoments();
+  renderMomentPrompts();
 }
 
 // 6a. "Coming up": events in the next 7 days that haven't been ticked off.
@@ -998,6 +1083,14 @@ function renderUpcoming(shown) {
     shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds) && !isDone(ev, ds))
          .forEach(ev => items.push({ ev: ev, ds: ds, inDays: i }));
   }
+
+  // One line for the folded heading, e.g. "3 to do today · 1 tomorrow"
+  const count = n => items.filter(x => x.inDays === n).length;
+  const plural = (n, w) => n + " " + w;
+  const parts = [count(0) ? plural(count(0), "to do today") : "Nothing left today"];
+  if (count(1)) parts.push(plural(count(1), "tomorrow"));
+  if (items.length - count(0) - count(1)) parts.push(plural(items.length - count(0) - count(1), "later this week"));
+  document.getElementById("upcomingSummary").textContent = parts.join(" · ");
 
   if (items.length === 0) {
     const li = document.createElement("li");
@@ -1191,17 +1284,17 @@ function showPhotoDraft() {
 
 // Shrinks a photo to at most 400px on its longest side and returns it as a JPEG data URL.
 // shortcut: photos live inside the pet's database entry (1 MB limit), move to Firebase Storage if full-size photos are needed
-function shrinkPhoto(file) {
+function shrinkPhoto(file, maxSide = 400, quality = 0.8) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, 400 / Math.max(img.width, img.height));
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * scale);
       c.height = Math.round(img.height * scale);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL("image/jpeg", 0.8));
+      resolve(c.toDataURL("image/jpeg", quality));
     };
     img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error("not an image")); };
     img.src = URL.createObjectURL(file);
@@ -1362,6 +1455,193 @@ document.getElementById("weightForm").addEventListener("submit", e => {
   setDoc(doc(petsCol, petId(name)), { name: profileOf(name).name || name, weights: weights }, { merge: true }).catch(onError);
   document.getElementById("weightKg").value = "";
 });
+
+// Moments: milestones with up to 4 photos, one database entry each.
+// Each entry must stay under the database's 1 MB limit, so photos are shrunk to about 900px.
+const MAX_PHOTOS = 4;
+const DOC_LIMIT = 950000;
+const momentSheet = document.getElementById("momentSheet");
+const momentPet = document.getElementById("momentPet");
+const momentFiles = document.getElementById("momentFiles");
+const momentPreview = document.getElementById("momentPreview");
+let momentDraft = null;   // { id?, eventId?, photos: [] } while the sheet is open
+
+function photoButton(src, alt) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.setAttribute("aria-label", "View " + alt + " full size");
+  const img = document.createElement("img");
+  img.src = src;
+  img.alt = alt;
+  img.loading = "lazy";
+  b.appendChild(img);
+  b.addEventListener("click", () => {
+    document.getElementById("viewerImg").src = src;
+    document.getElementById("viewerImg").alt = alt;
+    document.getElementById("photoViewer").showModal();
+  });
+  return b;
+}
+const viewer = document.getElementById("photoViewer");
+document.getElementById("closeViewer").addEventListener("click", () => viewer.close());
+viewer.addEventListener("click", e => { if (e.target === viewer) viewer.close(); });
+
+function drawMomentPreview() {
+  momentPreview.innerHTML = "";
+  momentDraft.photos.forEach((src, i) => {
+    const wrap = document.createElement("div");
+    wrap.style.position = "relative";
+    wrap.appendChild(photoButton(src, "Photo " + (i + 1)));
+    const x = document.createElement("button");
+    x.type = "button";
+    x.textContent = "✕";
+    x.setAttribute("aria-label", "Remove photo " + (i + 1));
+    x.style.cssText = "position:absolute;top:4px;right:4px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--border);";
+    x.addEventListener("click", () => { momentDraft.photos.splice(i, 1); drawMomentPreview(); });
+    wrap.appendChild(x);
+    momentPreview.appendChild(wrap);
+  });
+  momentFiles.disabled = momentDraft.photos.length >= MAX_PHOTOS;
+}
+
+function openMoment(start) {
+  momentDraft = { id: start.id || null, eventId: start.eventId || "", photos: (start.photos || []).slice() };
+  momentPet.innerHTML = "";
+  pets.forEach(n => momentPet.appendChild(new Option(n, n)));
+  momentPet.value = start.pet || (viewPet.value !== "all" ? viewPet.value : pets[0]);
+  document.getElementById("momentDate").value = start.date || todayString();
+  document.getElementById("momentTitle").value = start.title || "";
+  document.getElementById("momentNote").value = start.note || "";
+  document.getElementById("momentSheetTitle").textContent = start.id ? "Edit moment" : "New moment";
+  drawMomentPreview();
+  momentSheet.showModal();
+}
+document.getElementById("addMoment").addEventListener("click", () => openMoment({}));
+document.getElementById("cancelMoment").addEventListener("click", () => momentSheet.close());
+momentSheet.addEventListener("click", e => { if (e.target === momentSheet) momentSheet.close(); });
+
+momentFiles.addEventListener("change", async () => {
+  const room = MAX_PHOTOS - momentDraft.photos.length;
+  const files = Array.from(momentFiles.files).slice(0, room);
+  if (momentFiles.files.length > room) alert("A moment holds up to " + MAX_PHOTOS + " photos, so " + (room === 1 ? "1 more was" : room + " more were") + " added.");
+  for (const f of files) {
+    try { momentDraft.photos.push(await shrinkPhoto(f, 900, 0.7)); }
+    catch { alert(f.name + " couldn't be opened as a photo. Try a JPG or PNG."); }
+  }
+  momentFiles.value = "";
+  drawMomentPreview();
+});
+
+document.getElementById("momentForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!configured) return;
+  let photos = momentDraft.photos;
+  // Very detailed photos can still be large: shrink further until the entry fits
+  const size = () => photos.reduce((t, p) => t + p.length, 0);
+  for (let side = 700; size() > DOC_LIMIT && side >= 300; side -= 200) {
+    photos = await Promise.all(photos.map(p => fetch(p).then(r => r.blob()).then(b => shrinkPhoto(b, side, 0.6))));
+  }
+  const data = {
+    pet: momentPet.value,
+    date: document.getElementById("momentDate").value,
+    title: document.getElementById("momentTitle").value.trim(),
+    note: document.getElementById("momentNote").value.trim(),
+    eventId: momentDraft.eventId,
+    photos: photos
+  };
+  const id = momentDraft.id || (Date.now() + "-" + Math.random().toString(36).slice(2, 7));
+  setDoc(doc(momentsCol, id), data).catch(onError);
+  momentSheet.close();
+});
+
+function renderMoments() {
+  const name = viewPet.value;
+  const card = document.getElementById("momentsCard");
+  card.hidden = name === "all" || !name;
+  if (card.hidden) return;
+  document.getElementById("momentsTitle").textContent = name + "'s moments";
+  const list = document.getElementById("momentsList");
+  list.innerHTML = "";
+  const mine = moments.filter(m => m.pet.toLowerCase() === name.toLowerCase())
+                      .sort((a, b) => b.date.localeCompare(a.date));
+  if (!mine.length) {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = "No moments yet. Add a first photo: their adoption day, a birthday, or just a good nap.";
+    list.appendChild(p);
+    return;
+  }
+  mine.forEach(m => {
+    const box = document.createElement("article");
+    box.className = "moment";
+    const head = document.createElement("div");
+    head.className = "moment-head";
+    const h = document.createElement("h3");
+    h.textContent = m.title;
+    const t = document.createElement("time");
+    t.dateTime = m.date;
+    t.textContent = niceDate(m.date, true);
+    head.append(h, t);
+    box.appendChild(head);
+    if (m.note) {
+      const p = document.createElement("p");
+      p.textContent = m.note;
+      box.appendChild(p);
+    }
+    if (m.photos && m.photos.length) {
+      const grid = document.createElement("div");
+      grid.className = "photo-grid";
+      m.photos.forEach((src, i) => grid.appendChild(photoButton(src, m.title + ", photo " + (i + 1))));
+      box.appendChild(grid);
+    }
+    const actions = document.createElement("div");
+    actions.className = "moment-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => openMoment(m));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.addEventListener("click", () => {
+      if (confirm("Delete the moment \"" + m.title + "\" and its photos? This is deleted for everyone.")) {
+        deleteDoc(doc(momentsCol, m.id)).catch(onError);
+      }
+    });
+    actions.append(edit, del);
+    box.appendChild(actions);
+    list.appendChild(box);
+  });
+}
+
+// On a birthday or adoption day, Today offers to save a moment for it
+function renderMomentPrompts() {
+  const box = document.getElementById("momentPrompts");
+  box.innerHTML = "";
+  if (sitterPet) return;
+  const today = todayString();
+  events.filter(ev => TYPES[ev.type] && TYPES[ev.type].yearly && eventOnDay(ev, today))
+    .filter(ev => viewPet.value === "all" || ev.pet.toLowerCase() === viewPet.value.toLowerCase())
+    .filter(ev => !moments.some(m => m.eventId === ev.id && m.date === today))
+    .forEach(ev => {
+      const years = Number(today.slice(0, 4)) - Number(ev.date.slice(0, 4));
+      const what = ev.type === "birthday"
+        ? ev.pet + " turns " + years + " today 🎂"
+        : "It's " + years + " year" + (years === 1 ? "" : "s") + " since " + ev.pet + " came home 🏠";
+      const card = document.createElement("div");
+      card.className = "card prompt-card owner-only";
+      const p = document.createElement("p");
+      p.textContent = what;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "primary";
+      b.textContent = "Add a photo";
+      b.addEventListener("click", () => openMoment({ pet: ev.pet, date: today, eventId: ev.id,
+        title: ev.type === "birthday" ? "Turned " + years : years + (years === 1 ? " year" : " years") + " home" }));
+      card.append(p, b);
+      box.appendChild(card);
+    });
+}
 
 // Spending, saved on the pet as a list of { id, date, amount, cat, note }
 const SPEND_CATS = ["Food", "Vet", "Medication", "Grooming", "Supplies", "Insurance", "Other"];
@@ -1580,10 +1860,13 @@ deletePetBtn.addEventListener("click", () => {
   if (name === "all" || !configured) return;
   const theirs = events.filter(e => e.pet.toLowerCase() === name.toLowerCase());
   const count = theirs.length ? " and their " + theirs.length + " event" + (theirs.length === 1 ? "" : "s") : "";
-  if (!confirm("Delete " + name + count + " and their profile? This is deleted for everyone and can't be undone.")) return;
+  const pics = moments.filter(m => m.pet.toLowerCase() === name.toLowerCase()).length;
+  if (!confirm("Delete " + name + count + (pics ? ", " + pics + " moment" + (pics === 1 ? "" : "s") : "") + " and their profile? This is deleted for everyone and can't be undone.")) return;
   if (editingId && theirs.some(e => e.id === editingId)) exitEdit();
   theirs.forEach(e => deleteDoc(doc(eventsCol, e.id)).catch(onError));
   deleteDoc(doc(petsCol, petId(name))).catch(onError);
+  moments.filter(m => m.pet.toLowerCase() === name.toLowerCase())
+         .forEach(m => deleteDoc(doc(momentsCol, m.id)).catch(onError));
   viewPet.value = "all";
   render();
 });

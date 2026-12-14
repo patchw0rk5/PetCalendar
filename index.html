@@ -366,6 +366,9 @@
   .card-head .primary.quiet { background: none; color: var(--accent); border: none; font-weight: 600; padding: 6px 4px; }
 
   /* Calm UI: title bar with settings, Today checklist, quiet alerts, overflow menu */
+  .pet-chip { margin-left: auto; max-width: 150px; min-height: 36px !important; border: none; border-radius: 999px;
+              background: var(--card); padding: 0 12px; font-size: 0.9rem; font-weight: 600; color: var(--text); }
+  body[data-tab="today"] #petRow, body[data-tab="calendar"] #petRow, body[data-tab="pets"] .pet-chip { display: none; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .topbar h1 { margin-bottom: 10px; }
   .icon-btn { position: relative; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
@@ -415,6 +418,7 @@
 
   .status.lab { font-size: 0.75rem; padding: 4px 10px; }
   .card-head .actions button { padding: 6px 10px; font-size: 0.85rem; }
+  #editProfile { border: none; background: none; color: var(--accent); font-weight: 600; }
 
   @media (max-width: 520px) {
     /* Phone calendar: icons only, so each event stays readable */
@@ -444,6 +448,7 @@
 <main>
   <div class="topbar">
     <h1 id="pageTitle">Today</h1>
+    <select id="viewPet" class="pet-chip sitter-hide" aria-label="Show events for"></select>
     <button type="button" class="icon-btn sitter-hide" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="fdot amber" id="settingsDot" hidden></span></button>
   </div>
   <nav class="pet-row sitter-hide" id="petRow" aria-label="Choose a pet"></nav>
@@ -572,7 +577,6 @@
   </section>
 
   <section class="card" data-tab="calendar">
-    <select id="viewPet" hidden></select>
     <div class="nav">
       <button id="prev" aria-label="Previous month">&larr;</button>
       <h2 id="monthLabel"></h2>
@@ -1690,7 +1694,7 @@ function renderProfile() {
   if (profileEditingFor && profileEditingFor !== name) profileEditingFor = null;
 
   const p = profileOf(name);
-  profileTitle.textContent = name + "'s profile";
+  profileTitle.textContent = "Profile";
   profileHint.hidden = true;
   const editing = profileEditingFor === name;
   profileForm.hidden = !editing;
@@ -1717,9 +1721,12 @@ function renderProfile() {
   });
   const missing = PROFILE_FIELDS.filter(f => !p[f.key]).map(f => f.label.toLowerCase());
   if (missing.length) {
-    const more = document.createElement("p");
-    more.className = "hint full owner-only";
-    more.textContent = "Not added yet: " + missing.join(", ") + ". Tap Edit to fill these in.";
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "link full owner-only";
+    more.style.justifySelf = "start";
+    more.textContent = "+ Add " + missing.slice(0, 2).join(", ") + (missing.length > 2 ? " and more" : "");
+    more.addEventListener("click", () => editProfileBtn.click());
     profileView.appendChild(more);
   }
 }
@@ -1767,7 +1774,7 @@ function renderWeight() {
   weightCard.hidden = name === "all" || !name;
   if (weightCard.hidden) return;
   const list = (profileOf(name).weights || []).slice().sort((a, b) => a.date.localeCompare(b.date));
-  document.getElementById("weightTitle").textContent = name + "'s weight";
+  document.getElementById("weightTitle").textContent = "Weight";
   const now = document.getElementById("weightNow");
   const change = document.getElementById("weightChange");
   const chart = document.getElementById("weightChart");
@@ -1783,8 +1790,7 @@ function renderWeight() {
   if (list.length > 1) {
     const prev = list[list.length - 2];
     const diff = Math.round((last.kg - prev.kg) * 100) / 100;
-    change.textContent = (diff === 0 ? "No change" : (diff > 0 ? "Up " : "Down ") + Math.abs(diff) + " kg") +
-                         " since " + niceDate(prev.date, true) + ". Last weighed " + niceDate(last.date, true) + ".";
+    change.textContent = (diff === 0 ? "No change" : (diff > 0 ? "+" : "−") + Math.abs(diff) + " kg") + " since " + niceDate(prev.date);
     const kgs = list.map(w => w.kg);
     const lo = Math.min(...kgs), hi = Math.max(...kgs), span = (hi - lo) || 1;
     const pts = list.map((w, i) => [10 + i * 280 / (list.length - 1), 105 - (w.kg - lo) / span * 90]);
@@ -1912,7 +1918,7 @@ function renderMoments() {
   const card = document.getElementById("momentsCard");
   card.hidden = name === "all" || !name;
   if (card.hidden) return;
-  document.getElementById("momentsTitle").textContent = name + "'s moments";
+  document.getElementById("momentsTitle").textContent = "Moments";
   const list = document.getElementById("momentsList");
   list.innerHTML = "";
   const mine = moments.filter(m => m.pet.toLowerCase() === name.toLowerCase())
@@ -2056,7 +2062,7 @@ function renderHealth() {
   const card = document.getElementById("healthCard");
   card.hidden = name === "all" || !name;
   if (card.hidden) return;
-  document.getElementById("healthTitle").textContent = name + "'s health check";
+  document.getElementById("healthTitle").textContent = "Health check";
   const species = speciesOf(name);
   const list = (profileOf(name).health || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const status = document.getElementById("healthStatus");
@@ -2065,11 +2071,12 @@ function renderHealth() {
   if (last) {
     const f = healthFlag(last, species);
     const box = document.createElement("div");
-    box.className = f === "green" ? "hint" : "flag " + f;
+    box.className = f === "red" ? "flag red" : "alert-line";
+    if (f !== "red") { const d = document.createElement("span"); d.className = "fdot " + f; box.appendChild(d); }
     box.setAttribute("role", f === "red" ? "alert" : "status");
     const t = document.createElement("strong");
     t.textContent = FLAG_TEXT[f][0] + (last.date === todayString() ? " (today)" : " (last checked " + niceDate(last.date) + ")");
-    box.append(t, f === "green" ? "" : FLAG_TEXT[f][1]);
+    box.append(t, f === "red" ? FLAG_TEXT[f][1] : "");
     status.appendChild(box);
   }
   // The form stays folded once today's check is in; it opens by itself when today's check is still to do
@@ -2173,7 +2180,7 @@ function renderVisits() {
   const card = document.getElementById("visitsCard");
   card.hidden = name === "all" || !name;
   if (card.hidden) return;
-  document.getElementById("visitsTitle").textContent = name + "'s vet visits";
+  document.getElementById("visitsTitle").textContent = "Vet visits";
   const list = document.getElementById("visitsList");
   list.innerHTML = "";
   const mine = records.filter(v => v.pet.toLowerCase() === name.toLowerCase()).sort((a, b) => b.date.localeCompare(a.date));
@@ -2196,19 +2203,31 @@ function renderVisits() {
     t.textContent = niceDate(v.date, true);
     head.append(h, t);
     box.appendChild(head);
-    [["Clinic", v.clinic], ["Found", v.diagnosis], ["Medicine", v.meds], ["Cost", v.cost ? money(v.cost) : ""]]
-      .filter(x => x[1]).forEach(([k, val]) => {
+    const sub = document.createElement("p");
+    sub.className = "hint";
+    sub.textContent = [v.clinic, v.cost ? money(v.cost) : ""].filter(Boolean).join(" · ");
+    if (sub.textContent) box.appendChild(sub);
+    const rest = [["Found", v.diagnosis], ["Medicine", v.meds]].filter(x => x[1]);
+    if (rest.length || (v.photos && v.photos.length)) {
+      const more = document.createElement("details");
+      more.className = "add-more";
+      const sm = document.createElement("summary");
+      sm.textContent = "Details" + (v.photos && v.photos.length ? " and " + v.photos.length + " photo" + (v.photos.length === 1 ? "" : "s") : "");
+      more.appendChild(sm);
+      rest.forEach(([k, val]) => {
         const p = document.createElement("p");
         const b = document.createElement("strong");
         b.textContent = k + ": ";
         p.append(b, val);
-        box.appendChild(p);
+        more.appendChild(p);
       });
-    if (v.photos && v.photos.length) {
-      const grid = document.createElement("div");
-      grid.className = "photo-grid";
-      v.photos.forEach((src, i) => grid.appendChild(photoButton(src, v.reason + ", document " + (i + 1))));
-      box.appendChild(grid);
+      if (v.photos && v.photos.length) {
+        const grid = document.createElement("div");
+        grid.className = "photo-grid";
+        v.photos.forEach((src, i) => grid.appendChild(photoButton(src, v.reason + ", document " + (i + 1))));
+        more.appendChild(grid);
+      }
+      box.appendChild(more);
     }
     box.prepend(moreMenu("More", [["Edit", () => openVisit(v)], ["Delete…", () => {
       if (confirm("Delete the vet visit on " + niceDate(v.date, true) + "? This is deleted for everyone.")) deleteDoc(doc(recordsCol, v.id)).catch(onError);
@@ -2282,7 +2301,7 @@ function renderSpending() {
   const list = (profileOf(name).expenses || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const today = todayString();
   const sum = prefix => list.filter(x => x.date.startsWith(prefix)).reduce((t, x) => t + x.amount, 0);
-  document.getElementById("spendTitle").textContent = "Spending on " + name;
+  document.getElementById("spendTitle").textContent = "Spending";
   document.getElementById("spendMonth").textContent = money(sum(today.slice(0, 7))) + " this month";
   document.getElementById("spendYear").textContent = list.length
     ? money(sum(today.slice(0, 4))) + " so far in " + today.slice(0, 4) + "."

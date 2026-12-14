@@ -63,7 +63,7 @@
   :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
   .card {
     background: var(--card);
-    border: 1px solid var(--border);
+    border: none;
     border-radius: 16px;
     padding: 16px;
     margin-bottom: 14px;
@@ -166,7 +166,7 @@
   li .text { flex: 1; }
   li .notes { color: var(--muted); font-size: 0.8rem; }
   li button { padding: 4px 10px; font-size: 0.8rem; }
-  .remind { min-width: 40px; font-size: 1rem; }
+  .remind { min-width: 44px; font-size: 1rem; border: none; background: none; opacity: 0.75; }
   .about summary { font-weight: 600; cursor: pointer; }
   .fold summary { cursor: pointer; }
   .fold summary h2 { display: inline; margin: 0; }
@@ -209,16 +209,17 @@
   body:not(.sitter) .sitter-only, body.sitter .owner-only { display: none !important; }
 
   /* Pet switcher: round photos, the chosen pet ringed in marigold */
-  .pet-row { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 14px; margin-bottom: 4px; }
-  .pet-btn { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;
-             background: none; border: none; padding: 0; font-size: 0.8rem; color: var(--muted); }
-  .pet-btn .face { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-                   font-size: 1.6rem; background: var(--card); border: 2px solid var(--border); overflow: hidden; }
+  .pet-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; margin-bottom: 2px; }
+  .pet-btn { flex: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 58px;
+             background: none; border: none; padding: 0; font-size: 0.72rem; color: var(--muted); min-height: 0 !important; }
+  .pet-btn .face { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+                   font-size: 1.1rem; background: var(--card); border: 1px solid var(--border); overflow: hidden; }
+  .pet-btn .fdot { position: absolute; top: 0; right: 6px; width: 11px; height: 11px; box-shadow: 0 0 0 2px var(--bg); }
   .pet-btn img { width: 100%; height: 100%; object-fit: cover; }
   body[data-tab="pets"] .pet-btn.all { display: none; }
   .pet-btn[aria-pressed="true"] { color: var(--text); font-weight: 600; }
-  .pet-btn[aria-pressed="true"] .face { border: 3px solid var(--sun); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
-  .pet-btn span:last-child { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pet-btn[aria-pressed="true"] .face { border: 2px solid var(--accent); }
+  .pet-btn span:last-child { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Health check */
   .health-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
@@ -334,6 +335,49 @@
   .sheet-head .primary { justify-self: end; }
   h1 { margin-top: 8px; }
 
+  /* Calm UI: title bar with settings, Today checklist, quiet alerts, overflow menu */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .topbar h1 { margin-bottom: 10px; }
+  .icon-btn { position: relative; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
+              border: none; border-radius: 50%; background: transparent; color: var(--muted); }
+  .icon-btn svg { width: 24px; height: 24px; }
+  .icon-btn .fdot { position: absolute; top: 9px; right: 9px; width: 9px; height: 9px; }
+  .today-list { margin-bottom: 14px; }
+  .today-list .progress { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; }
+  .today-list ul { background: var(--card); border-radius: 16px; padding: 2px 14px; }
+  .today-list li { gap: 12px; padding: 10px 0; font-size: 0.95rem; }
+  .today-list li.is-done .text { text-decoration: line-through; color: var(--muted); }
+  .today-list .donebox .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .donebox input { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; margin: 0; flex: none;
+                   border: 2px solid var(--accent); border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+  .donebox input:checked { background: var(--accent); }
+  .donebox input:checked::after { content: ""; width: 7px; height: 12px; margin-top: -3px; border: solid var(--card);
+                                  border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+  .donebox { min-height: 44px; }
+  li.dot-only .dot { width: 10px; height: 10px; font-size: 0; }
+  .alert-line { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 8px 2px;
+                border: none; background: none; text-align: left; font-size: 0.9rem; color: var(--text); min-height: 44px; }
+  .alert-line .more-txt { color: var(--muted); }
+  details.more { position: relative; }
+  details.more summary { list-style: none; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+                         border-radius: 50%; font-size: 1.3rem; color: var(--muted); }
+  details.more summary::-webkit-details-marker { display: none; }
+  details.more .menu { position: absolute; right: 0; top: 46px; z-index: 5; min-width: 200px; display: flex; flex-direction: column;
+                       background: var(--card); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); padding: 6px; }
+  details.more .menu button { border: none; background: none; text-align: left; padding: 10px 12px; border-radius: 8px; }
+  details.more .menu button:hover { background: var(--bg); }
+  details.more .menu .danger { color: #b3261e; }
+  .row-btn { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 12px; padding: 10px 0;
+             border: none; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0;
+             background: none; text-align: left; font-weight: 600; }
+  .row-btn svg { width: 22px; height: 22px; flex: none; }
+  .row-btn .chev { margin-left: auto; color: var(--muted); font-weight: 400; }
+  .settings h3 { font-size: 0.9rem; margin: 18px 0 4px; }
+  .settings ul { list-style: disc; padding-left: 20px; }
+  .settings li { display: list-item; border: none; padding: 2px 0; }
+  .settings .status { margin-top: 8px; }
+  @media (prefers-color-scheme: dark) { details.more .menu .danger { color: #ff8a80; } }
+
   @media print {
     body { background: #fff; }
     .owner-only, .nav button, .remind, .donebox, #sitterNote, .tabbar { display: none !important; }
@@ -371,22 +415,25 @@
 <body>
 <div id="loader" role="status" aria-label="Loading your calendar"><div><div class="paws" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg></div><p>Pet Calendar</p></div></div>
 <main>
-  <h1 id="pageTitle">Today</h1>
+  <div class="topbar">
+    <h1 id="pageTitle">Today</h1>
+    <button type="button" class="icon-btn sitter-hide" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="fdot amber" id="settingsDot" hidden></span></button>
+  </div>
   <nav class="pet-row sitter-hide" id="petRow" aria-label="Choose a pet"></nav>
 
-  <p class="status lab owner-only">🧪 Lab copy. Changes here don't touch the real Pet Calendar.</p>
   <p class="status sitter-only" id="sitterNote">Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see. <button type="button" onclick="print()">Print this sheet</button></p>
   <p id="status" class="status" hidden></p>
-  <div class="status account-bar sitter-hide" id="accountBar" data-tab="today" hidden>
-    <span id="accountText"></span>
-    <button type="button" id="signIn" hidden>Sign in with Google</button>
-  </div>
 
 
   <div id="momentPrompts" data-tab="today"></div>
 
+  <section class="today-list" data-tab="today" aria-labelledby="pageTitle">
+    <p class="progress" id="todayProgress"></p>
+    <ul id="todayList"></ul>
+  </section>
+
   <details class="card fold" data-tab="today">
-    <summary><h2 id="upcomingTitle">Next 7 days</h2><span class="summary-line" id="upcomingSummary"></span></summary>
+    <summary><h2 id="upcomingTitle">Coming up</h2><span class="summary-line" id="upcomingSummary"></span></summary>
     <ul id="upcomingList"></ul>
     <p class="hint">Tap 📅 to add an event to your phone or computer's calendar, with a reminder the day before.</p>
   </details>
@@ -403,13 +450,18 @@
   <section class="card" id="profileCard" data-tab="pets" data-sub="info">
     <div class="card-head">
       <h2 id="profileTitle">Pet profile</h2>
-      <button type="button" id="openEmergency" class="danger-btn" hidden>🚨 Emergency card</button>
       <span class="actions owner-only">
-        <button type="button" id="shareSitter" hidden>Share with a sitter</button>
-        <button type="button" id="editProfile" hidden>Edit profile</button>
-        <button type="button" id="deletePet" hidden>Delete pet</button>
+        <button type="button" id="editProfile" hidden>Edit</button>
+        <details class="more" id="petMore">
+          <summary aria-label="More actions for this pet">⋯</summary>
+          <div class="menu">
+            <button type="button" id="shareSitter" hidden>Share with a sitter</button>
+            <button type="button" id="deletePet" class="danger" hidden>Delete pet…</button>
+          </div>
+        </details>
       </span>
     </div>
+    <button type="button" id="openEmergency" class="row-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#d64534"/><path d="M10 6h4v4h4v4h-4v4h-4v-4H6v-4h4z" fill="#fff"/></svg>Emergency card<span class="chev" aria-hidden="true">›</span></button>
     <p class="hint" id="profileHint">Tap a pet at the top to see their profile.</p>
     <img class="pet-photo" id="profilePhoto" alt="" hidden>
     <div class="profile-grid" id="profileView" hidden></div>
@@ -564,15 +616,27 @@
     <summary><h2>This month's events</h2></summary>
     <ul id="monthList"></ul>
   </details>
-  <details class="card about owner-only" data-tab="today">
-    <summary>About this calendar</summary>
+</main>
+
+<dialog class="sheet settings" id="settingsSheet" aria-labelledby="settingsTitle">
+  <div class="sheet-head">
+    <span></span>
+    <h2 id="settingsTitle">Settings and help</h2>
+    <button class="primary" type="button" id="closeSettings">Done</button>
+  </div>
+  <p class="status lab owner-only">🧪 Lab copy. Changes here don't touch the real Pet Calendar.</p>
+  <div class="status account-bar" id="accountBar" hidden>
+    <span id="accountText"></span>
+    <button type="button" id="signIn" hidden>Sign in with Google</button>
+  </div>
+  <div class="about owner-only">
 
     <h3>Your pets</h3>
     <ul>
       <li>Add a pet the first time you create an event for them: type their name and pick what kind of pet they are (dog, cat, rabbit, and more, or type your own).</li>
       <li>After that, just pick them from the list.</li>
       <li>Tap a pet at the top to see just that pet, or <strong>All pets</strong> to see everyone.</li>
-      <li>With a pet chosen at the top, <strong>Delete this pet</strong> removes them, their profile and all their events.</li>
+      <li>On a pet's Info tab, <strong>⋯</strong> then <strong>Delete pet</strong> removes them, their profile and all their events.</li>
     </ul>
 
     <h3>Pet profiles</h3>
@@ -600,7 +664,7 @@
 
     <h3>Staying on track</h3>
     <ul>
-      <li><strong>Today</strong> lists the next 7 days, with today and tomorrow highlighted. It lists all pets, or just the one chosen at the top.</li>
+      <li><strong>Today</strong> shows a checklist of what's due today, then <strong>Coming up</strong> folds away the rest of the week. It lists all pets, or just the one chosen at the top.</li>
       <li>Tick <strong>Done</strong> on an event, on Today or under This month's events, to mark it off. It drops off the Today list, and the calendar hides it too. Set <strong>Done events</strong> to Show to see ticked-off events again, or to untick one.</li>
       <li>The first time you tick Done, you're asked for your first name, so everyone can see who did each task.</li>
       <li>Tap <strong>📅</strong> next to an event to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
@@ -611,7 +675,7 @@
       <li>Under <strong>Pets</strong>, do a 10-second daily check of eating, poops and energy. Anything unusual shows an amber or red flag, and it stays on Today until a normal check.</li>
       <li>Record vet visits with photos of the invoice or lab results. A visit's cost goes into Spending. Tap 📷 on a vet visit event to record it.</li>
       <li>Medication with an end date shows "Dose 4 of 10", and a reminder to check supplies near the end.</li>
-      <li><strong>🚨 Emergency card</strong> shows the vet (tap the number to call), allergies, today's medication, microchip and the last health check on one screen.</li>
+      <li><strong>Emergency card</strong>, on a pet's Info tab, shows the vet (tap the number to call), allergies, today's medication, microchip and the last health check on one screen.</li>
     </ul>
 
     <h3>Moments</h3>
@@ -644,12 +708,12 @@
 
     <h3>Sharing</h3>
     <ul>
-      <li>With a pet chosen at the top, tap <strong>Share with a sitter</strong> to copy a link to a simple care sheet: that pet's profile, calendar and coming-up list, with Done boxes the sitter can tick.</li>
+      <li>With a pet chosen at the top, tap <strong>⋯</strong> then <strong>Share with a sitter</strong> to copy a link to a simple care sheet: that pet's profile, calendar and coming-up list, with Done boxes the sitter can tick.</li>
       <li>Everyone with the link sees the same calendar, and changes show up for everyone within a moment.</li>
       <li>Once you've signed in to protect the calendar, anyone else with the link can only view it, tick Done and do health checks. Only the people under Who can edit can change anything else.</li>
     </ul>
-  </details>
-</main>
+  </div>
+</dialog>
 
 <dialog class="sheet owner-only" id="momentSheet" aria-labelledby="momentSheetTitle">
   <div class="sheet-head">
@@ -1053,7 +1117,10 @@ function doneToggle(ev, ds) {
   box.checked = isDone(ev, ds);
   box.addEventListener("change", () => toggleDone(ev.id, ds, box.checked));
   const by = isDone(ev, ds) && ev.doneBy && ev.doneBy[ds];
-  label.append(box, by ? "Done by " + by : "Done");
+  const t = document.createElement("span");
+  t.className = "lbl";
+  t.textContent = by ? "Done by " + by : "Done";
+  label.append(box, t);
   return label;
 }
 
@@ -1279,11 +1346,12 @@ const UPCOMING_DAYS = 7;
 
 function renderUpcoming(shown) {
   upcomingList.innerHTML = "";
-  document.getElementById("upcomingTitle").textContent = "Next " + UPCOMING_DAYS + " days" +
+  renderTodayList(shown);
+  document.getElementById("upcomingTitle").textContent = "Coming up" +
     (viewPet.value === "all" ? "" : " for " + viewPet.value);
   const t = new Date();
   const items = [];
-  for (let i = 0; i < UPCOMING_DAYS; i++) {
+  for (let i = 1; i < UPCOMING_DAYS; i++) {
     const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
     const ds = dateString(d.getFullYear(), d.getMonth(), d.getDate());
     shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds) && !isDone(ev, ds))
@@ -1293,14 +1361,14 @@ function renderUpcoming(shown) {
   // One line for the folded heading, e.g. "3 to do today · 1 tomorrow"
   const count = n => items.filter(x => x.inDays === n).length;
   const plural = (n, w) => n + " " + w;
-  const parts = [count(0) ? plural(count(0), "to do today") : "Nothing left today"];
+  const parts = [];
   if (count(1)) parts.push(plural(count(1), "tomorrow"));
-  if (items.length - count(0) - count(1)) parts.push(plural(items.length - count(0) - count(1), "later this week"));
-  document.getElementById("upcomingSummary").textContent = parts.join(" · ");
+  if (items.length - count(1)) parts.push(plural(items.length - count(1), "later this week"));
+  document.getElementById("upcomingSummary").textContent = parts.join(" · ") || "Nothing else this week";
 
   if (items.length === 0) {
     const li = document.createElement("li");
-    li.textContent = "Nothing in the next " + UPCOMING_DAYS + " days. ";
+    li.textContent = "Nothing else this week. ";
     const add = document.createElement("button");
     add.type = "button";
     add.className = "owner-only";
@@ -1346,6 +1414,38 @@ function renderUpcoming(shown) {
 
     li.append(dot, text, doneToggle(item.ev, item.ds), remindButton(item.ev));
     upcomingList.appendChild(li);
+  });
+}
+
+// Today: one checklist of everything due today, ticked items stay visible and struck through
+function renderTodayList(shown) {
+  const list = document.getElementById("todayList");
+  const ds = todayString();
+  const due = shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds))
+                   .sort((a, b) => isDone(a, ds) - isDone(b, ds));
+  const done = due.filter(ev => isDone(ev, ds)).length;
+  document.getElementById("todayProgress").textContent = !due.length ? "Nothing due today."
+    : done === due.length ? "All " + due.length + " done today."
+    : done + " of " + due.length + " done";
+  list.innerHTML = "";
+  list.hidden = !due.length;
+  due.forEach(ev => {
+    const type = TYPES[ev.type];
+    const li = document.createElement("li");
+    if (isDone(ev, ds)) li.className = "is-done";
+    const text = document.createElement("span");
+    text.className = "text";
+    text.textContent = (viewPet.value === "all" ? ev.pet + " · " : "") + type.icon + " " + type.label;
+    const by = isDone(ev, ds) && ev.doneBy && ev.doneBy[ds];
+    const detail = [by ? "Done by " + by : "", courseText(ev, ds), ev.notes].filter(Boolean).join(" · ");
+    if (detail) {
+      const n = document.createElement("div");
+      n.className = "notes";
+      n.textContent = detail;
+      text.appendChild(n);
+    }
+    li.append(doneToggle(ev, ds), text, remindButton(ev));
+    list.appendChild(li);
   });
 }
 
@@ -1561,6 +1661,7 @@ function renderProfile() {
   profileView.hidden = editing;
   editProfileBtn.hidden = editing;
   shareSitterBtn.hidden = editing;
+  document.getElementById("petMore").hidden = editing;
   profilePhoto.src = p.photo || "";
   profilePhoto.alt = "Photo of " + name;
   profilePhoto.hidden = editing || !p.photo;
@@ -1582,7 +1683,7 @@ function renderProfile() {
   if (missing.length) {
     const more = document.createElement("p");
     more.className = "hint full owner-only";
-    more.textContent = "Not added yet: " + missing.join(", ") + ". Tap Edit profile to fill these in.";
+    more.textContent = "Not added yet: " + missing.join(", ") + ". Tap Edit to fill these in.";
     profileView.appendChild(more);
   }
 }
@@ -1609,6 +1710,14 @@ function renderPetRow() {
     }
     const label = document.createElement("span");
     label.textContent = name === "all" ? "All pets" : name;
+    const flag = name !== "all" && recentFlag(name);
+    if (flag) {
+      const dot = document.createElement("span");
+      dot.className = "fdot " + flag;
+      dot.title = FLAG_TEXT[flag][0];
+      b.append(dot);
+      b.setAttribute("aria-label", name + ", health: " + FLAG_TEXT[flag][0].toLowerCase());
+    }
     b.append(face, label);
     b.addEventListener("click", () => { viewPet.value = name; render(); });
     petRow.appendChild(b);
@@ -1827,21 +1936,26 @@ function renderMomentPrompts() {
   const box = document.getElementById("momentPrompts");
   box.innerHTML = "";
   // A red or amber health check from today or yesterday stays on Today until things are normal again
-  const yesterday = (() => { const t = new Date(); t.setDate(t.getDate() - 1);
-                             return dateString(t.getFullYear(), t.getMonth(), t.getDate()); })();
   pets.filter(n => viewPet.value === "all" || n === viewPet.value).forEach(n => {
+    const f = recentFlag(n);
+    if (!f) return;
     const h = latestHealth(n);
-    if (!h || h.date < yesterday) return;
-    const f = healthFlag(h, speciesOf(n));
-    if (f === "green") return;
-    const card = document.createElement("div");
-    card.className = "flag " + f;
-    card.setAttribute("role", f === "red" ? "alert" : "status");
-    const t = document.createElement("strong");
-    t.textContent = n + ": " + FLAG_TEXT[f][0].toLowerCase();
-    card.append(t, "Eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() + ", energy " +
-                h.energy.toLowerCase() + " (" + (h.date === todayString() ? "today" : "yesterday") + ").");
-    box.appendChild(card);
+    const line = document.createElement("button");
+    line.type = "button";
+    line.className = "alert-line";
+    line.setAttribute("role", f === "red" ? "alert" : "status");
+    const dot = document.createElement("span");
+    dot.className = "fdot " + f;
+    const t = document.createElement("span");
+    const strong = document.createElement("strong");
+    strong.textContent = n + ": " + FLAG_TEXT[f][0].toLowerCase();
+    const more = document.createElement("span");
+    more.className = "more-txt";
+    more.textContent = " · eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() + ", energy " + h.energy.toLowerCase();
+    t.append(strong, more);
+    line.append(dot, t);
+    line.addEventListener("click", () => { viewPet.value = n; location.hash = "pets/health"; render(); });
+    box.appendChild(line);
   });
   if (sitterPet) return;
   const today = todayString();
@@ -1900,6 +2014,14 @@ const FLAG_TEXT = {
   amber: ["Keep a close eye", "Check again in a few hours. Call your vet if it isn't better within a day, or sooner if it gets worse."],
   green: ["All normal", "Nothing to watch today."]
 };
+// "red" or "amber" if the latest check, from today or yesterday, wasn't normal; otherwise null
+function recentFlag(name) {
+  const h = latestHealth(name);
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (!h || h.date < dateString(y.getFullYear(), y.getMonth(), y.getDate())) return null;
+  const f = healthFlag(h, speciesOf(name));
+  return f === "green" ? null : f;
+}
 function latestHealth(name) {
   const list = (profileOf(name).health || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   return list[0] || null;
@@ -2423,6 +2545,18 @@ document.getElementById("eventForm").addEventListener("submit", e => {
   refresh();
 });
 
+// Close the ⋯ menu on any tap outside it
+document.addEventListener("click", e => {
+  const m = document.getElementById("petMore");
+  if (m.open && !m.contains(e.target)) m.open = false;
+});
+
+// Settings and help sheet, opened from the gear in the title bar
+const settingsSheet = document.getElementById("settingsSheet");
+document.getElementById("openSettings").addEventListener("click", () => settingsSheet.showModal());
+document.getElementById("closeSettings").addEventListener("click", () => settingsSheet.close());
+settingsSheet.addEventListener("click", e => { if (e.target === settingsSheet) settingsSheet.close(); });
+
 // 7b. Accounts. Until someone signs in to protect the calendar, everyone can edit (as before).
 // After that, only emails on the household's owners list can edit; everyone else can view,
 // tick Done and do health checks. The database rules (firestore.rules) enforce the same thing.
@@ -2439,6 +2573,7 @@ function renderAccount() {
   const text = document.getElementById("accountText");
   const signInBtn = document.getElementById("signIn");
   accountBar.hidden = !!(currentUser && owner && claimed) || owners === null;
+  document.getElementById("settingsDot").hidden = !(owners && !owners.length);
   signInBtn.hidden = !!currentUser;
   if (!claimed) {
     text.textContent = currentUser ? "Signed in as " + currentUser.email + "." : "Anyone with the link can edit this calendar. Sign in to protect it.";

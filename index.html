@@ -4,14 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pet Calendar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #faf7f2;
+    --bg: #eef3ec;       /* sage paper */
     --card: #ffffff;
-    --text: #2b2b2b;
-    --muted: #777777;
-    --border: #e5dfd5;
-    --accent: #2f7d6d;
+    --text: #1f2a24;     /* ink */
+    --muted: #5c6b62;
+    --border: #d6e0d3;
+    --accent: #2e6b4f;   /* deep leaf green */
+    --sun: #f2b84b;      /* marigold, for today and the chosen pet */
   }
   * { box-sizing: border-box; }
   body {
@@ -22,14 +26,16 @@
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   main { max-width: 820px; margin: 0 auto; }
-  h1 { margin: 0 0 16px; font-size: 1.6rem; }
-  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  h1, h2, .pet-name { font-family: "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.01em; }
+  h1 { margin: 4px 0 14px; font-size: 2rem; font-weight: 700; }
+  h2 { font-size: 1.1rem; font-weight: 700; margin: 0 0 10px; }
+  :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
   .card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 14px;
-    margin-bottom: 16px;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
   }
   .status {
     background: #fff4e5;
@@ -88,7 +94,8 @@
     overflow: hidden;
   }
   .cell.empty { background: transparent; border: none; cursor: default; }
-  .cell.today { border: 2px solid var(--accent); }
+  .cell.today { border: 2px solid var(--sun); background: #fff8e8; }
+  .cell:hover:not(.empty) { border-color: var(--accent); }
   .cell .num { font-size: 0.8rem; color: var(--muted); }
   .chip {
     display: block;
@@ -136,10 +143,13 @@
 
   /* Coming up and reminders */
   li.soon .text { font-weight: 600; }
+  li.dayhead { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 700; font-size: 0.95rem;
+               padding: 14px 0 4px; border-top: none; color: var(--accent); }
+  li.dayhead.soon { color: var(--text); }
   .remind { white-space: nowrap; }
 
   /* Pet profile */
-  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
   .card-head h2 { margin: 0; }
   .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
   .profile-item h3 { margin: 0 0 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
@@ -162,6 +172,29 @@
   .status.lab { background: #eef6ff; border-color: #9cc3ee; }
   body:not(.sitter) .sitter-only, body.sitter .owner-only { display: none !important; }
 
+  /* Pet switcher: round photos, the chosen pet ringed in marigold */
+  .pet-row { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 14px; margin-bottom: 4px; }
+  .pet-btn { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;
+             background: none; border: none; padding: 0; font-size: 0.8rem; color: var(--muted); }
+  .pet-btn .face { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+                   font-size: 1.6rem; background: var(--card); border: 2px solid var(--border); overflow: hidden; }
+  .pet-btn img { width: 100%; height: 100%; object-fit: cover; }
+  .pet-btn[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+  .pet-btn[aria-pressed="true"] .face { border: 3px solid var(--sun); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+  .pet-btn span:last-child { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Weight */
+  .weight-now { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.8rem; font-weight: 700; margin: 0; }
+  .weight-change { color: var(--muted); font-size: 0.85rem; margin: 2px 0 10px; }
+  .weight-chart { width: 100%; height: 120px; display: block; margin-bottom: 10px; }
+  .weight-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  .weight-form label { flex: 1; min-width: 120px; }
+
+  @media print {
+    body { background: #fff; }
+    .owner-only, .nav button, .remind, .donebox, #sitterNote { display: none !important; }
+  }
+
   @media (max-width: 520px) {
     .cell { min-height: 58px; }
     .chip { font-size: 0.6rem; }
@@ -171,59 +204,12 @@
 <body>
 <main>
   <h1 id="pageTitle">🐾 Pet Calendar</h1>
+  <nav class="pet-row owner-only" id="petRow" aria-label="Choose a pet"></nav>
 
   <p class="status lab owner-only">🧪 Lab copy. Changes here don't touch the real Pet Calendar.</p>
-  <p class="status sitter-only" id="sitterNote">Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see.</p>
+  <p class="status sitter-only" id="sitterNote">Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see. <button type="button" onclick="print()">Print this sheet</button></p>
   <p id="status" class="status" hidden></p>
 
-  <details class="card about owner-only">
-    <summary>About this calendar</summary>
-
-    <h3>Your pets</h3>
-    <ul>
-      <li>Add a pet the first time you create an event for them: type their name and pick what kind of pet they are (dog, cat, rabbit, and more, or type your own).</li>
-      <li>After that, just pick them from the list.</li>
-      <li>Use <strong>Show</strong> to see one pet at a time, or all of them together.</li>
-      <li>With a pet chosen under Show, <strong>Delete this pet</strong> removes them, their profile and all their events.</li>
-    </ul>
-
-    <h3>Pet profiles</h3>
-    <ul>
-      <li>Choose a pet under <strong>Show</strong> to see their profile.</li>
-      <li>Record their likes, dislikes, allergies, favourite foods, behaviour, and toilet and drinking habits.</li>
-      <li>Add a profile photo. Big photos are shrunk automatically so they load quickly.</li>
-    </ul>
-
-    <h3>Events</h3>
-    <ul>
-      <li>Seven event types, each with its own colour and icon: 🏠 Adoption day, 🎂 Birthday, 🍽️ Feeding, 🛁 Grooming, 💊 Medication, 💉 Vaccination, 🩺 Vet visit.</li>
-      <li>Add a short note to any event, like "Dr Tan, 3pm".</li>
-      <li>Tap a day on the calendar to fill in its date.</li>
-      <li>Edit or delete any event from <strong>This month's events</strong>, at the bottom of the page. Deleting a repeating event removes every repeat. To skip just one day, tick <strong>Done</strong> instead.</li>
-    </ul>
-
-    <h3>Repeating events</h3>
-    <ul>
-      <li>Birthdays and adoption days repeat every year on their own.</li>
-      <li>Other events can repeat daily, weekly or monthly, every so many days, weeks or months.</li>
-      <li>Weekly events can fall on chosen days, like Mon, Wed and Fri for medication.</li>
-      <li>Set an end date if the repeat should stop.</li>
-    </ul>
-
-    <h3>Staying on track</h3>
-    <ul>
-      <li><strong>Coming up</strong> lists the next 7 days, with today and tomorrow highlighted. It follows <strong>Show</strong>, so it lists all pets or just the one you've chosen.</li>
-      <li>Tick <strong>Done</strong> on an event, in Coming up or This month's events, to mark it off. It drops off the Coming up list, and the calendar hides it too. Set <strong>Done events</strong> to Show to see ticked-off events again, or to untick one.</li>
-      <li>Tap <strong>📅 Remind me</strong> to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
-    </ul>
-
-    <h3>Sharing</h3>
-    <ul>
-      <li>With a pet chosen under <strong>Show</strong>, tap <strong>Share with a sitter</strong> to copy a link to a simple care sheet: that pet's profile, calendar and coming-up list, with Done boxes the sitter can tick.</li>
-      <li>Everyone with the link sees the same calendar, and changes show up for everyone within a moment.</li>
-      <li>Only share the link with people you trust, as they can add, edit and delete events too.</li>
-    </ul>
-  </details>
 
   <details class="card fold" open>
     <summary><h2 id="upcomingTitle">Coming up in the next 7 days</h2></summary>
@@ -231,6 +217,70 @@
     <p class="hint">Tap 📅 Remind me to add an event to your phone or computer's calendar.</p>
   </details>
 
+
+
+  <section class="card" id="profileCard">
+    <div class="card-head">
+      <h2 id="profileTitle">Pet profile</h2>
+      <span class="actions owner-only">
+        <button type="button" id="shareSitter" hidden>Share with a sitter</button>
+        <button type="button" id="editProfile" hidden>Edit profile</button>
+      </span>
+    </div>
+    <p class="hint" id="profileHint">Tap a pet at the top to see their profile.</p>
+    <img class="pet-photo" id="profilePhoto" alt="" hidden>
+    <div class="profile-grid" id="profileView" hidden></div>
+    <form id="profileForm" hidden>
+      <div class="full photo-field">
+        <img class="pet-photo" id="photoPreview" alt="Photo preview" hidden>
+        <label>Photo
+          <input type="file" id="photoInput" accept="image/*">
+        </label>
+        <button type="button" id="removePhoto" hidden>Remove photo</button>
+      </div>
+      <div class="full profile-grid" id="profileFields"></div>
+      <div class="full actions">
+        <button class="primary" type="submit">Save profile</button>
+        <button type="button" id="cancelProfile">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" id="weightCard" hidden>
+    <h2 id="weightTitle">Weight</h2>
+    <p class="weight-now" id="weightNow"></p>
+    <p class="weight-change" id="weightChange"></p>
+    <svg class="weight-chart" id="weightChart" viewBox="0 0 300 120" preserveAspectRatio="none" role="img"></svg>
+    <form class="weight-form owner-only" id="weightForm">
+      <label>Date <input type="date" id="weightDate" required></label>
+      <label>Weight (kg) <input type="number" id="weightKg" min="0.01" max="200" step="0.01" required placeholder="e.g. 2.15"></label>
+      <button class="primary" type="submit">Add weight</button>
+    </form>
+    <p class="hint owner-only">Weigh at the same time of day for a fair comparison. A steady drop is worth a vet check.</p>
+  </section>
+
+  <section class="card">
+    <div class="filter owner-only">
+      <select id="viewPet" hidden></select>
+      <label for="showDone" style="flex-direction:row; align-items:center; gap:8px;">Done events:</label>
+      <select id="showDone">
+        <option value="hide">Hide</option>
+        <option value="show">Show</option>
+      </select>
+      <button type="button" id="deletePet" hidden>Delete this pet</button>
+    </div>
+    <div class="nav">
+      <button id="prev" aria-label="Previous month">&larr;</button>
+      <h2 id="monthLabel"></h2>
+      <button id="today">Today</button>
+      <button id="next" aria-label="Next month">&rarr;</button>
+    </div>
+    <div class="weekdays">
+      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="legend" id="legend"></div>
+  </section>
   <details class="card fold owner-only" id="formCard">
     <summary><h2 id="formTitle">Add an event</h2></summary>
     <form id="eventForm">
@@ -280,61 +330,57 @@
     </form>
     <p class="hint">Tap a day on the calendar to fill in its date. More tips are under About this calendar.</p>
   </details>
-
-  <section class="card">
-    <div class="filter owner-only">
-      <label for="viewPet" style="flex-direction:row; align-items:center; gap:8px;">Show:</label>
-      <select id="viewPet"></select>
-      <label for="showDone" style="flex-direction:row; align-items:center; gap:8px;">Done events:</label>
-      <select id="showDone">
-        <option value="hide">Hide</option>
-        <option value="show">Show</option>
-      </select>
-      <button type="button" id="deletePet" hidden>Delete this pet</button>
-    </div>
-    <div class="nav">
-      <button id="prev" aria-label="Previous month">&larr;</button>
-      <h2 id="monthLabel"></h2>
-      <button id="today">Today</button>
-      <button id="next" aria-label="Next month">&rarr;</button>
-    </div>
-    <div class="weekdays">
-      <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
-    </div>
-    <div class="grid" id="grid"></div>
-    <div class="legend" id="legend"></div>
-  </section>
-
-  <section class="card" id="profileCard">
-    <div class="card-head">
-      <h2 id="profileTitle">Pet profile</h2>
-      <span class="actions owner-only">
-        <button type="button" id="shareSitter" hidden>Share with a sitter</button>
-        <button type="button" id="editProfile" hidden>Edit profile</button>
-      </span>
-    </div>
-    <p class="hint" id="profileHint">Choose a pet under "Show" to see their profile.</p>
-    <img class="pet-photo" id="profilePhoto" alt="" hidden>
-    <div class="profile-grid" id="profileView" hidden></div>
-    <form id="profileForm" hidden>
-      <div class="full photo-field">
-        <img class="pet-photo" id="photoPreview" alt="Photo preview" hidden>
-        <label>Photo
-          <input type="file" id="photoInput" accept="image/*">
-        </label>
-        <button type="button" id="removePhoto" hidden>Remove photo</button>
-      </div>
-      <div class="full profile-grid" id="profileFields"></div>
-      <div class="full actions">
-        <button class="primary" type="submit">Save profile</button>
-        <button type="button" id="cancelProfile">Cancel</button>
-      </div>
-    </form>
-  </section>
-
   <details class="card fold owner-only">
     <summary><h2>This month's events</h2></summary>
     <ul id="monthList"></ul>
+  </details>
+  <details class="card about owner-only">
+    <summary>About this calendar</summary>
+
+    <h3>Your pets</h3>
+    <ul>
+      <li>Add a pet the first time you create an event for them: type their name and pick what kind of pet they are (dog, cat, rabbit, and more, or type your own).</li>
+      <li>After that, just pick them from the list.</li>
+      <li>Tap a pet at the top to see just that pet, or <strong>All pets</strong> to see everyone.</li>
+      <li>With a pet chosen at the top, <strong>Delete this pet</strong> removes them, their profile and all their events.</li>
+    </ul>
+
+    <h3>Pet profiles</h3>
+    <ul>
+      <li>Tap a pet at the top to see their profile.</li>
+      <li>Record their likes, dislikes, allergies, favourite foods, behaviour, and toilet and drinking habits.</li>
+      <li>Add a profile photo. Big photos are shrunk automatically so they load quickly.</li>
+    </ul>
+
+    <h3>Events</h3>
+    <ul>
+      <li>Seven event types, each with its own colour and icon: 🏠 Adoption day, 🎂 Birthday, 🍽️ Feeding, 🛁 Grooming, 💊 Medication, 💉 Vaccination, 🩺 Vet visit.</li>
+      <li>Add a short note to any event, like "Dr Tan, 3pm".</li>
+      <li>Tap a day on the calendar to fill in its date.</li>
+      <li>Edit or delete any event from <strong>This month's events</strong>, at the bottom of the page. Deleting a repeating event removes every repeat. To skip just one day, tick <strong>Done</strong> instead.</li>
+    </ul>
+
+    <h3>Repeating events</h3>
+    <ul>
+      <li>Birthdays and adoption days repeat every year on their own.</li>
+      <li>Other events can repeat daily, weekly or monthly, every so many days, weeks or months.</li>
+      <li>Weekly events can fall on chosen days, like Mon, Wed and Fri for medication.</li>
+      <li>Set an end date if the repeat should stop.</li>
+    </ul>
+
+    <h3>Staying on track</h3>
+    <ul>
+      <li><strong>Coming up</strong> lists the next 7 days, with today and tomorrow highlighted. It lists all pets, or just the one chosen at the top.</li>
+      <li>Tick <strong>Done</strong> on an event, in Coming up or This month's events, to mark it off. It drops off the Coming up list, and the calendar hides it too. Set <strong>Done events</strong> to Show to see ticked-off events again, or to untick one.</li>
+      <li>Tap <strong>📅 Remind me</strong> to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
+    </ul>
+
+    <h3>Sharing</h3>
+    <ul>
+      <li>With a pet chosen at the top, tap <strong>Share with a sitter</strong> to copy a link to a simple care sheet: that pet's profile, calendar and coming-up list, with Done boxes the sitter can tick.</li>
+      <li>Everyone with the link sees the same calendar, and changes show up for everyone within a moment.</li>
+      <li>Only share the link with people you trust, as they can add, edit and delete events too.</li>
+    </ul>
   </details>
 </main>
 
@@ -769,8 +815,7 @@ function render() {
 
     const text = document.createElement("span");
     text.className = "text";
-    text.textContent = niceDate(item.ds) + " · " +
-                       item.ev.pet + " · " + type.label;
+    text.textContent = niceDate(item.ds) + (viewPet.value === "all" ? " · " + item.ev.pet : "") + " · " + type.label;
     const detail = [repeatText(item.ev), item.ev.notes].filter(Boolean).join(" · ");
     if (detail) {
       const notes = document.createElement("div");
@@ -796,6 +841,8 @@ function render() {
 
   renderUpcoming(shown);
   renderProfile();
+  renderPetRow();
+  renderWeight();
 }
 
 // 6a. "Coming up": events in the next 7 days that haven't been ticked off.
@@ -822,8 +869,20 @@ function renderUpcoming(shown) {
     return;
   }
 
+  let lastDay = null;
   items.forEach(item => {
     const type = TYPES[item.ev.type];
+    const when = item.inDays === 0 ? "Today"
+               : item.inDays === 1 ? "Tomorrow"
+               : niceDate(item.ds);
+    // One heading per day, so a long week stays easy to scan
+    if (item.ds !== lastDay) {
+      lastDay = item.ds;
+      const head = document.createElement("li");
+      head.className = "dayhead" + (item.inDays <= 1 ? " soon" : "");
+      head.textContent = when;
+      upcomingList.appendChild(head);
+    }
     const li = document.createElement("li");
     if (item.inDays <= 1) li.className = "soon";
 
@@ -832,12 +891,9 @@ function renderUpcoming(shown) {
     dot.style.background = type.color;
     dot.textContent = type.icon;
 
-    const when = item.inDays === 0 ? "Today"
-               : item.inDays === 1 ? "Tomorrow"
-               : niceDate(item.ds);
     const text = document.createElement("span");
     text.className = "text";
-    text.textContent = when + " · " + item.ev.pet + " · " + type.label;
+    text.textContent = (viewPet.value === "all" ? item.ev.pet + " · " : "") + type.label;
     if (item.ev.notes) {
       const notes = document.createElement("div");
       notes.className = "notes";
@@ -1038,6 +1094,7 @@ PROFILE_FIELDS.forEach(f => {
 
 function renderProfile() {
   const name = viewPet.value;
+  document.getElementById("profileCard").hidden = !name || name === "all";
   if (!name || name === "all") {
     profileTitle.textContent = "Pet profile";
     profileHint.hidden = false;
@@ -1066,19 +1123,101 @@ function renderProfile() {
   profileView.innerHTML = "";
   const ages = { age: sinceEvent(name, "birthday"), together: sinceEvent(name, "adoption") };
   [{ key: "species", label: "Pet type" }, { key: "age", label: "Age" }, { key: "together", label: "With you for" }]
-    .filter(f => f.key === "species" || ages[f.key]).concat(PROFILE_FIELDS).forEach(f => {
+    .concat(PROFILE_FIELDS).filter(f => ages[f.key] || p[f.key]).forEach(f => {
     const box = document.createElement("div");
     box.className = "profile-item";
     const h = document.createElement("h3");
     h.textContent = f.label;
     const v = document.createElement("p");
-    const val = ages[f.key] || p[f.key];
-    v.textContent = val || "Not added yet";
-    if (!val) v.className = "empty";
+    v.textContent = ages[f.key] || p[f.key];
     box.append(h, v);
     profileView.appendChild(box);
   });
+  const missing = PROFILE_FIELDS.filter(f => !p[f.key]).map(f => f.label.toLowerCase());
+  if (missing.length) {
+    const more = document.createElement("p");
+    more.className = "hint full owner-only";
+    more.textContent = "Not added yet: " + missing.join(", ") + ". Tap Edit profile to fill these in.";
+    profileView.appendChild(more);
+  }
 }
+
+// Pet switcher: tapping a face does the same as choosing that pet under Show
+const petRow = document.getElementById("petRow");
+function renderPetRow() {
+  petRow.innerHTML = "";
+  ["all"].concat(pets).forEach(name => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pet-btn";
+    b.setAttribute("aria-pressed", String(viewPet.value === name));
+    const face = document.createElement("span");
+    face.className = "face";
+    const photo = name !== "all" && profileOf(name).photo;
+    if (photo) {
+      const img = document.createElement("img");
+      img.src = photo;
+      img.alt = "";
+      face.appendChild(img);
+    } else {
+      face.textContent = name === "all" ? "🐾" : name.charAt(0).toUpperCase();
+    }
+    const label = document.createElement("span");
+    label.textContent = name === "all" ? "All pets" : name;
+    b.append(face, label);
+    b.addEventListener("click", () => { viewPet.value = name; render(); });
+    petRow.appendChild(b);
+  });
+}
+
+// Weight log, saved on the pet as a list of { date, kg }
+const weightCard = document.getElementById("weightCard");
+function renderWeight() {
+  const name = viewPet.value;
+  weightCard.hidden = name === "all" || !name;
+  if (weightCard.hidden) return;
+  const list = (profileOf(name).weights || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  document.getElementById("weightTitle").textContent = name + "'s weight";
+  const now = document.getElementById("weightNow");
+  const change = document.getElementById("weightChange");
+  const chart = document.getElementById("weightChart");
+  chart.innerHTML = "";
+  chart.toggleAttribute("hidden", list.length < 2);
+  if (!list.length) {
+    now.textContent = "";
+    change.textContent = "No weights yet. Add the first one below.";
+    return;
+  }
+  const last = list[list.length - 1];
+  now.textContent = last.kg + " kg";
+  if (list.length > 1) {
+    const prev = list[list.length - 2];
+    const diff = Math.round((last.kg - prev.kg) * 100) / 100;
+    change.textContent = (diff === 0 ? "No change" : (diff > 0 ? "Up " : "Down ") + Math.abs(diff) + " kg") +
+                         " since " + niceDate(prev.date, true) + ". Last weighed " + niceDate(last.date, true) + ".";
+    const kgs = list.map(w => w.kg);
+    const lo = Math.min(...kgs), hi = Math.max(...kgs), span = (hi - lo) || 1;
+    const pts = list.map((w, i) => [10 + i * 280 / (list.length - 1), 105 - (w.kg - lo) / span * 90]);
+    chart.setAttribute("aria-label", "Weight from " + list[0].kg + " kg to " + last.kg + " kg");
+    chart.innerHTML = '<polyline fill="none" stroke="#2e6b4f" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' +
+      pts.map(p => p.join(",")).join(" ") + '"/>' +
+      pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="#f2b84b" stroke="#2e6b4f" vector-effect="non-scaling-stroke"/>').join("");
+  } else {
+    change.textContent = "Weighed " + niceDate(last.date, true) + ". Add another to see the trend.";
+  }
+}
+document.getElementById("weightDate").value = todayString();
+document.getElementById("weightForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = viewPet.value;
+  const kg = Number(document.getElementById("weightKg").value);
+  const date = document.getElementById("weightDate").value;
+  if (!configured || name === "all" || !(kg > 0) || !date) return;
+  // Same day again replaces that day's weight
+  const weights = (profileOf(name).weights || []).filter(w => w.date !== date).concat([{ date: date, kg: kg }]);
+  setDoc(doc(petsCol, petId(name)), { name: profileOf(name).name || name, weights: weights }, { merge: true }).catch(onError);
+  document.getElementById("weightKg").value = "";
+});
 
 // "3 years, 2 months" since the pet's earliest birthday or adoption day event, or "" if none
 function sinceEvent(name, type) {

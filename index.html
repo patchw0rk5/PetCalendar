@@ -296,6 +296,16 @@
   body:not(.sitter)[data-tab="today"]    [data-tab]:not([data-tab~="today"]),
   body:not(.sitter)[data-tab="calendar"] [data-tab]:not([data-tab~="calendar"]),
   body:not(.sitter)[data-tab="pets"]     [data-tab]:not([data-tab~="pets"]) { display: none !important; }
+  /* Pets is split into Info, Health, Moments and Money; the sitter sheet still shows all of it */
+  body:not(.sitter)[data-sub="info"]    [data-sub]:not([data-sub="info"]),
+  body:not(.sitter)[data-sub="health"]  [data-sub]:not([data-sub="health"]),
+  body:not(.sitter)[data-sub="moments"] [data-sub]:not([data-sub="moments"]),
+  body:not(.sitter)[data-sub="money"]   [data-sub]:not([data-sub="money"]) { display: none !important; }
+  .subtabs { display: flex; gap: 2px; padding: 3px; margin-bottom: 14px; border-radius: 12px; background: var(--border); }
+  .subtabs button { flex: 1; border: none; border-radius: 9px; background: transparent; color: var(--text);
+                    font-size: 0.9rem; min-height: 36px; padding: 0 4px; }
+  .subtabs button[aria-current="page"] { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+  @media (pointer: coarse) { .subtabs button { min-height: 40px; } }
   .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
             display: flex; justify-content: center; gap: 4px;
             padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
@@ -352,7 +362,7 @@
   <p class="status lab owner-only">🧪 Lab copy. Changes here don't touch the real Pet Calendar.</p>
   <p class="status sitter-only" id="sitterNote">Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see. <button type="button" onclick="print()">Print this sheet</button></p>
   <p id="status" class="status" hidden></p>
-  <div class="status account-bar sitter-hide" id="accountBar" hidden>
+  <div class="status account-bar sitter-hide" id="accountBar" data-tab="today" hidden>
     <span id="accountText"></span>
     <button type="button" id="signIn" hidden>Sign in with Google</button>
   </div>
@@ -368,7 +378,14 @@
 
 
 
-  <section class="card" id="profileCard" data-tab="pets">
+  <nav class="subtabs sitter-hide" data-tab="pets" aria-label="Pet sections">
+    <button type="button" data-sub-go="info">Info</button>
+    <button type="button" data-sub-go="health">Health</button>
+    <button type="button" data-sub-go="moments" class="owner-only">Moments</button>
+    <button type="button" data-sub-go="money" class="owner-only">Money</button>
+  </nav>
+
+  <section class="card" id="profileCard" data-tab="pets" data-sub="info">
     <div class="card-head">
       <h2 id="profileTitle">Pet profile</h2>
       <button type="button" id="openEmergency" class="danger-btn" hidden>🚨 Emergency card</button>
@@ -397,7 +414,7 @@
     </form>
   </section>
 
-  <section class="card" id="healthCard" data-tab="pets" hidden>
+  <section class="card" id="healthCard" data-tab="pets" data-sub="health" hidden>
     <h2 id="healthTitle">Daily health check</h2>
     <div id="healthStatus"></div>
     <form id="healthForm" class="health-form">
@@ -413,23 +430,7 @@
     <p class="hint">General guidance, not a diagnosis. If you're worried, call your vet.</p>
   </section>
 
-  <section class="card owner-only" id="visitsCard" data-tab="pets" hidden>
-    <div class="card-head">
-      <h2 id="visitsTitle">Vet visits</h2>
-      <button type="button" class="primary" id="addVisit">Add a visit</button>
-    </div>
-    <div id="visitsList"></div>
-  </section>
-
-  <section class="card owner-only" id="momentsCard" data-tab="pets" hidden>
-    <div class="card-head">
-      <h2 id="momentsTitle">Moments</h2>
-      <button type="button" class="primary" id="addMoment">Add a moment</button>
-    </div>
-    <div id="momentsList"></div>
-  </section>
-
-  <section class="card" id="weightCard" data-tab="pets" hidden>
+  <section class="card" id="weightCard" data-tab="pets" data-sub="health" hidden>
     <h2 id="weightTitle">Weight</h2>
     <p class="weight-now" id="weightNow"></p>
     <p class="weight-change" id="weightChange"></p>
@@ -442,7 +443,24 @@
     <p class="hint owner-only">Weigh at the same time of day for a fair comparison. A steady drop is worth a vet check.</p>
   </section>
 
-  <section class="card owner-only" id="spendCard" data-tab="pets" hidden>
+  <section class="card owner-only" id="visitsCard" data-tab="pets" data-sub="health" hidden>
+    <div class="card-head">
+      <h2 id="visitsTitle">Vet visits</h2>
+      <button type="button" class="primary" id="addVisit">Add a visit</button>
+    </div>
+    <div id="visitsList"></div>
+  </section>
+
+  <section class="card owner-only" id="momentsCard" data-tab="pets" data-sub="moments" hidden>
+    <div class="card-head">
+      <h2 id="momentsTitle">Moments</h2>
+      <button type="button" class="primary" id="addMoment">Add a moment</button>
+    </div>
+    <div id="momentsList"></div>
+  </section>
+
+
+  <section class="card owner-only" id="spendCard" data-tab="pets" data-sub="money" hidden>
     <h2 id="spendTitle">Spending</h2>
     <p class="weight-now" id="spendMonth"></p>
     <p class="weight-change" id="spendYear"></p>
@@ -2468,7 +2486,13 @@ document.getElementById("ownerForm").addEventListener("submit", e => {
 // 8. Tabs. The address ends in #today, #calendar or #pets, so Back and home-screen links work.
 const TAB_TITLES = { today: "Today", calendar: "Calendar", pets: "Pets" };
 function showTab() {
-  const tab = TAB_TITLES[location.hash.slice(1)] ? location.hash.slice(1) : "today";
+  const [first, sub] = location.hash.slice(1).split("/");
+  const tab = TAB_TITLES[first] ? first : "today";
+  const subOk = ["info", "health", "moments", "money"].includes(sub) && !(document.body.classList.contains("guest") && (sub === "moments" || sub === "money"));
+  document.body.dataset.sub = tab === "pets" ? (subOk ? sub : "info") : "";
+  document.querySelectorAll(".subtabs [data-sub-go]").forEach(b => {
+    if (b.dataset.subGo === document.body.dataset.sub) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
   document.body.dataset.tab = tab;
   if (!sitterPet) document.getElementById("pageTitle").textContent = TAB_TITLES[tab];
   document.querySelectorAll(".tabbar [data-go]").forEach(b => {
@@ -2480,6 +2504,9 @@ function showTab() {
 }
 document.querySelectorAll(".tabbar [data-go]").forEach(b =>
   b.addEventListener("click", () => { location.hash = b.dataset.go; }));
+// Sub-tabs replace the address, so Back goes to the previous main tab rather than through each sub-tab
+document.querySelectorAll(".subtabs [data-sub-go]").forEach(b =>
+  b.addEventListener("click", () => { history.replaceState(null, "", "#pets/" + b.dataset.subGo); showTab(); }));
 window.addEventListener("hashchange", showTab);
 document.getElementById("tabAdd").addEventListener("click", () => {
   if (viewPet.value !== "all") { pendingPet = viewPet.value; fillPetLists(); }

@@ -2,7 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef3ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141a16" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pet Calendar">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Pet Calendar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,6 +26,27 @@
     --border: #d6e0d3;
     --accent: #2e6b4f;   /* deep leaf green */
     --sun: #f2b84b;      /* marigold, for today and the chosen pet */
+    --field: #ffffff;
+    --note-bg: #fff4e5;
+    --note-line: #f0c78a;
+    --today-bg: #fff8e8;
+    --bar: rgba(238, 243, 236, 0.92);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141a16;
+      --card: #1d2520;
+      --text: #e6ede8;
+      --muted: #9fb0a5;
+      --border: #2f3a33;
+      --accent: #5fb38a;
+      --field: #232c26;
+      --note-bg: #3a2f1a;
+      --note-line: #6b5426;
+      --today-bg: #3a3220;
+      --bar: rgba(20, 26, 22, 0.92);
+    }
+    button.primary { color: #0f1a14; }
   }
   * { box-sizing: border-box; }
   body {
@@ -38,8 +69,8 @@
     margin-bottom: 14px;
   }
   .status {
-    background: #fff4e5;
-    border: 1px solid #f0c78a;
+    background: var(--note-bg);
+    border: 1px solid var(--note-line);
     border-radius: 8px;
     padding: 8px 12px;
     margin: 0 0 16px;
@@ -54,7 +85,7 @@
     padding: 8px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #fff;
+    background: var(--field);
     color: var(--text);
   }
   button { cursor: pointer; }
@@ -74,7 +105,7 @@
     flex-direction: row; align-items: center; gap: 5px;
     font-size: 0.85rem; color: var(--text);
     border: 1px solid var(--border); border-radius: 999px;
-    padding: 5px 11px; background: #fff; cursor: pointer;
+    padding: 5px 11px; background: var(--field); cursor: pointer;
   }
   [hidden] { display: none !important; }
 
@@ -92,12 +123,12 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 4px;
-    background: #fff;
+    background: var(--field);
     cursor: pointer;
     overflow: hidden;
   }
   .cell.empty { background: transparent; border: none; cursor: default; }
-  .cell.today { border: 2px solid var(--sun); background: #fff8e8; }
+  .cell.today { border: 2px solid var(--sun); background: var(--today-bg); }
   .cell:hover:not(.empty) { border-color: var(--accent); }
   .cell .num { font-size: 0.8rem; color: var(--muted); }
   .chip {
@@ -165,14 +196,14 @@
     padding: 8px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #fff;
+    background: var(--field);
     color: var(--text);
     resize: vertical;
     min-height: 60px;
     width: 100%;
   }
 
-  .status.lab { background: #eef6ff; border-color: #9cc3ee; }
+  .status.lab { background: transparent; border-style: dashed; border-color: var(--accent); }
   body:not(.sitter) .sitter-only, body.sitter .owner-only { display: none !important; }
 
   /* Pet switcher: round photos, the chosen pet ringed in marigold */
@@ -182,6 +213,7 @@
   .pet-btn .face { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
                    font-size: 1.6rem; background: var(--card); border: 2px solid var(--border); overflow: hidden; }
   .pet-btn img { width: 100%; height: 100%; object-fit: cover; }
+  body[data-tab="pets"] .pet-btn.all { display: none; }
   .pet-btn[aria-pressed="true"] { color: var(--text); font-weight: 600; }
   .pet-btn[aria-pressed="true"] .face { border: 3px solid var(--sun); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
   .pet-btn span:last-child { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -193,24 +225,63 @@
   .weight-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
   .weight-form label { flex: 1; min-width: 120px; }
 
+  /* App shell: one screen per tab, a bottom tab bar, and a slide-up sheet for adding */
+  body { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px); }
+  body.sitter { padding-bottom: 24px; }
+  body:not(.sitter)[data-tab="today"]    [data-tab]:not([data-tab~="today"]),
+  body:not(.sitter)[data-tab="calendar"] [data-tab]:not([data-tab~="calendar"]),
+  body:not(.sitter)[data-tab="pets"]     [data-tab]:not([data-tab~="pets"]) { display: none !important; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+            display: flex; justify-content: center; gap: 4px;
+            padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
+            background: var(--bar); border-top: 1px solid var(--border);
+            -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .tabbar button { flex: 1; max-width: 120px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+                   background: none; border: none; padding: 4px 0; font-size: 0.7rem; color: var(--muted); min-height: 50px; }
+  .tabbar svg { width: 26px; height: 26px; }
+  .tabbar button[aria-current="page"] { color: var(--accent); font-weight: 600; }
+  .tabbar .add svg { color: #fff; background: var(--accent); border-radius: 50%; padding: 4px; width: 32px; height: 32px; }
+  @media (prefers-color-scheme: dark) { .tabbar .add svg { color: #0f1a14; } }
+
+  dialog.sheet { position: fixed; inset: auto 0 0 0; margin: 0 auto; width: 100%; max-width: 640px;
+                 max-height: 92vh; overflow-y: auto; border: none; border-radius: 16px 16px 0 0;
+                 padding: 0 16px calc(env(safe-area-inset-bottom) + 20px); background: var(--card); color: var(--text); }
+  dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.35); }
+  dialog.sheet[open] { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { dialog.sheet[open] { animation: none; } }
+  .sheet-head { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+                gap: 8px; padding: 10px 0; margin-bottom: 8px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .sheet-head::before { content: ""; position: absolute; top: 4px; left: 50%; width: 36px; height: 5px; margin-left: -18px;
+                        border-radius: 3px; background: var(--border); }
+  .sheet-head h2 { margin: 0; font-size: 1rem; text-align: center; }
+  .sheet-head .link { background: none; border: none; color: var(--accent); justify-self: start; padding: 8px 4px; }
+  .sheet-head .primary { justify-self: end; }
+  h1 { margin-top: 8px; }
+
   @media print {
     body { background: #fff; }
-    .owner-only, .nav button, .remind, .donebox, #sitterNote { display: none !important; }
+    .owner-only, .nav button, .remind, .donebox, #sitterNote, .tabbar { display: none !important; }
   }
 
+  .status.lab { font-size: 0.75rem; padding: 4px 10px; }
+  .card-head .actions button { padding: 6px 10px; font-size: 0.85rem; }
+
   @media (max-width: 520px) {
+    /* Phone calendar: icons only, so each event stays readable */
+    .chip { display: inline-block; margin-right: 1px; padding: 1px 2px; font-size: 0.75rem; }
+    .chip .chip-name { display: none; }
     /* Event rows: text on its own line, actions underneath, so neither gets squeezed */
     #monthList li { flex-wrap: wrap; }
     #monthList li .text { flex: 1 1 calc(100% - 40px); }
     #monthList li .donebox { margin-left: 32px; margin-right: auto; }
     .cell { min-height: 58px; }
-    .chip { font-size: 0.6rem; }
   }
 </style>
 </head>
 <body>
 <main>
-  <h1 id="pageTitle">🐾 Pet Calendar</h1>
+  <h1 id="pageTitle">Today</h1>
   <nav class="pet-row owner-only" id="petRow" aria-label="Choose a pet"></nav>
 
   <p class="status lab owner-only">🧪 Lab copy. Changes here don't touch the real Pet Calendar.</p>
@@ -218,20 +289,21 @@
   <p id="status" class="status" hidden></p>
 
 
-  <details class="card fold" open>
-    <summary><h2 id="upcomingTitle">Coming up in the next 7 days</h2></summary>
+  <section class="card" data-tab="today">
+    <h2 id="upcomingTitle">Next 7 days</h2>
     <ul id="upcomingList"></ul>
     <p class="hint">Tap 📅 to add an event to your phone or computer's calendar, with a reminder the day before.</p>
-  </details>
+  </section>
 
 
 
-  <section class="card" id="profileCard">
+  <section class="card" id="profileCard" data-tab="pets">
     <div class="card-head">
       <h2 id="profileTitle">Pet profile</h2>
       <span class="actions owner-only">
         <button type="button" id="shareSitter" hidden>Share with a sitter</button>
         <button type="button" id="editProfile" hidden>Edit profile</button>
+        <button type="button" id="deletePet" hidden>Delete pet</button>
       </span>
     </div>
     <p class="hint" id="profileHint">Tap a pet at the top to see their profile.</p>
@@ -253,7 +325,7 @@
     </form>
   </section>
 
-  <section class="card" id="weightCard" hidden>
+  <section class="card" id="weightCard" data-tab="pets" hidden>
     <h2 id="weightTitle">Weight</h2>
     <p class="weight-now" id="weightNow"></p>
     <p class="weight-change" id="weightChange"></p>
@@ -266,7 +338,7 @@
     <p class="hint owner-only">Weigh at the same time of day for a fair comparison. A steady drop is worth a vet check.</p>
   </section>
 
-  <section class="card owner-only" id="spendCard" hidden>
+  <section class="card owner-only" id="spendCard" data-tab="pets" hidden>
     <h2 id="spendTitle">Spending</h2>
     <p class="weight-now" id="spendMonth"></p>
     <p class="weight-change" id="spendYear"></p>
@@ -280,7 +352,7 @@
     </form>
   </section>
 
-  <section class="card">
+  <section class="card" data-tab="calendar">
     <div class="filter owner-only">
       <select id="viewPet" hidden></select>
       <label for="showDone" style="flex-direction:row; align-items:center; gap:8px;">Done events:</label>
@@ -288,7 +360,6 @@
         <option value="hide">Hide</option>
         <option value="show">Show</option>
       </select>
-      <button type="button" id="deletePet" hidden>Delete this pet</button>
     </div>
     <div class="nav">
       <button id="prev" aria-label="Previous month">&larr;</button>
@@ -302,8 +373,12 @@
     <div class="grid" id="grid"></div>
     <div class="legend" id="legend"></div>
   </section>
-  <details class="card fold owner-only" id="formCard">
-    <summary><h2 id="formTitle">Add an event</h2></summary>
+  <dialog class="sheet owner-only" id="formCard" aria-labelledby="formTitle">
+    <div class="sheet-head">
+      <button type="button" class="link" id="cancelEdit">Cancel</button>
+      <h2 id="formTitle">New event</h2>
+      <button class="primary" type="submit" form="eventForm" id="submitBtn">Add</button>
+    </div>
     <form id="eventForm">
       <label>Pet
         <select id="petSelect"></select>
@@ -344,19 +419,15 @@
       <label class="notes-field">Notes (optional)
         <input id="notes" maxlength="80" placeholder="e.g. Dr Tan, 3pm">
       </label>
-      <div class="full actions">
-        <button class="primary" type="submit" id="submitBtn">Add event</button>
-        <button type="button" id="cancelEdit" hidden>Cancel</button>
-      </div>
     </form>
-    <p class="hint">Tap a day on the calendar to fill in its date. More tips are under About this calendar.</p>
-  </details>
+    <p class="hint">Tip: tap a day on the calendar to start an event on that day.</p>
+  </dialog>
 
-  <details class="card fold owner-only">
+  <details class="card fold owner-only" data-tab="calendar" open>
     <summary><h2>This month's events</h2></summary>
     <ul id="monthList"></ul>
   </details>
-  <details class="card about owner-only">
+  <details class="card about owner-only" data-tab="today">
     <summary>About this calendar</summary>
 
     <h3>Your pets</h3>
@@ -378,7 +449,7 @@
     <ul>
       <li>Seven event types, each with its own colour and icon: 🏠 Adoption day, 🎂 Birthday, 🍽️ Feeding, 🛁 Grooming, 💊 Medication, 💉 Vaccination, 🩺 Vet visit.</li>
       <li>Add a short note to any event, like "Dr Tan, 3pm".</li>
-      <li>Tap a day on the calendar to fill in its date.</li>
+      <li>Tap <strong>Add</strong> at the bottom, or tap a day on the calendar, to add an event.</li>
       <li>Edit or delete any event from <strong>This month's events</strong>, at the bottom of the page. Deleting a repeating event removes every repeat. To skip just one day, tick <strong>Done</strong> instead.</li>
     </ul>
 
@@ -392,8 +463,8 @@
 
     <h3>Staying on track</h3>
     <ul>
-      <li><strong>Coming up</strong> lists the next 7 days, with today and tomorrow highlighted. It lists all pets, or just the one chosen at the top.</li>
-      <li>Tick <strong>Done</strong> on an event, in Coming up or This month's events, to mark it off. It drops off the Coming up list, and the calendar hides it too. Set <strong>Done events</strong> to Show to see ticked-off events again, or to untick one.</li>
+      <li><strong>Today</strong> lists the next 7 days, with today and tomorrow highlighted. It lists all pets, or just the one chosen at the top.</li>
+      <li>Tick <strong>Done</strong> on an event, on Today or under This month's events, to mark it off. It drops off the Today list, and the calendar hides it too. Set <strong>Done events</strong> to Show to see ticked-off events again, or to untick one.</li>
       <li>The first time you tick Done, you're asked for your first name, so everyone can see who did each task.</li>
       <li>Tap <strong>📅</strong> next to an event to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
     </ul>
@@ -401,6 +472,12 @@
     <h3>Weight and spending</h3>
     <ul>
       <li>With a pet chosen at the top, log their weight to see the trend, and log vet bills, food and supplies to see this month's and this year's spending.</li>
+    </ul>
+
+    <h3>Use it like an app</h3>
+    <ul>
+      <li>iPhone: open this page in Safari, tap Share, then <strong>Add to Home Screen</strong>. Android: open it in Chrome and tap <strong>Install app</strong> in the menu.</li>
+      <li>It opens full screen from its own icon, and works without signal. Ticks made offline sync when you're back online.</li>
     </ul>
 
     <h3>Sharing</h3>
@@ -412,9 +489,16 @@
   </details>
 </main>
 
+<nav class="tabbar owner-only" aria-label="Sections">
+  <button type="button" data-go="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Today</span></button>
+  <button type="button" data-go="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+  <button type="button" data-go="pets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="9" r="2"/><circle cx="12" cy="6.5" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-2.5 1.8-5 4-5s4 2.5 4 5c0 1.7-1.4 2.5-4 2.5S8 18.7 8 17z"/></svg><span>Pets</span></button>
+  <button type="button" class="add" id="tabAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg><span>Add</span></button>
+</nav>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField }
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -444,7 +528,9 @@ const configured = !firebaseConfig.apiKey.startsWith("PASTE");
 let eventsCol = null;
 let petsCol = null;
 if (configured) {
-  const db = getFirestore(initializeApp(firebaseConfig));
+  // Keeps a copy on the phone, so the app opens and ticks save without signal, then sync later
+  const db = initializeFirestore(initializeApp(firebaseConfig),
+    { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   // Lab copy: its own collections, so experiments never touch the live calendar
   eventsCol = collection(db, "lab-events");
   petsCol = collection(db, "lab-pets");
@@ -827,7 +913,11 @@ function render() {
       const chip = document.createElement("span");
       chip.className = "chip";
       chip.style.background = type.color;
-      chip.textContent = (isDone(ev, ds) ? "✓ " : "") + type.icon + " " + ev.pet;
+      chip.textContent = (isDone(ev, ds) ? "✓ " : "") + type.icon;
+      const chipName = document.createElement("span");
+      chipName.className = "chip-name";
+      chipName.textContent = " " + ev.pet;
+      chip.appendChild(chipName);
       if (isDone(ev, ds)) chip.style.opacity = "0.55";
       chip.title = ev.pet + " · " + type.label + (ev.notes ? " · " + ev.notes : "");
       cell.appendChild(chip);
@@ -835,7 +925,11 @@ function render() {
     });
 
     // Tapping a day fills the date box in the form
-    cell.addEventListener("click", () => { dateInput.value = ds; });
+    cell.addEventListener("click", () => {
+      if (sitterPet) return;
+      dateInput.value = ds;
+      openSheet();
+    });
     grid.appendChild(cell);
   }
 
@@ -894,7 +988,7 @@ const UPCOMING_DAYS = 7;
 
 function renderUpcoming(shown) {
   upcomingList.innerHTML = "";
-  document.getElementById("upcomingTitle").textContent = "Coming up in the next " + UPCOMING_DAYS + " days" +
+  document.getElementById("upcomingTitle").textContent = "Next " + UPCOMING_DAYS + " days" +
     (viewPet.value === "all" ? "" : " for " + viewPet.value);
   const t = new Date();
   const items = [];
@@ -912,10 +1006,7 @@ function renderUpcoming(shown) {
     add.type = "button";
     add.className = "owner-only";
     add.textContent = "Add an event";
-    add.addEventListener("click", () => {
-      document.getElementById("formCard").open = true;
-      document.getElementById("eventForm").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    add.addEventListener("click", openSheet);
     li.appendChild(add);
     upcomingList.appendChild(li);
     return;
@@ -1202,7 +1293,7 @@ function renderPetRow() {
   ["all"].concat(pets).forEach(name => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "pet-btn";
+    b.className = "pet-btn" + (name === "all" ? " all" : "");
     b.setAttribute("aria-pressed", String(viewPet.value === name));
     const face = document.createElement("span");
     face.className = "face";
@@ -1252,9 +1343,9 @@ function renderWeight() {
     const lo = Math.min(...kgs), hi = Math.max(...kgs), span = (hi - lo) || 1;
     const pts = list.map((w, i) => [10 + i * 280 / (list.length - 1), 105 - (w.kg - lo) / span * 90]);
     chart.setAttribute("aria-label", "Weight from " + list[0].kg + " kg to " + last.kg + " kg");
-    chart.innerHTML = '<polyline fill="none" stroke="#2e6b4f" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' +
+    chart.innerHTML = '<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' +
       pts.map(p => p.join(",")).join(" ") + '"/>' +
-      pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="#f2b84b" stroke="#2e6b4f" vector-effect="non-scaling-stroke"/>').join("");
+      pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="var(--sun)" stroke="var(--accent)" vector-effect="non-scaling-stroke"/>').join("");
   } else {
     change.textContent = "Weighed " + niceDate(last.date, true) + ". Add another to see the trend.";
   }
@@ -1447,13 +1538,20 @@ function resetForm() {
   updateRepeatFields();
 }
 
+const sheet = document.getElementById("formCard");
+function openSheet() {
+  if (!sheet.open) sheet.showModal();
+}
 function exitEdit() {
   editingId = null;
-  formTitle.textContent = "Add an event";
-  submitBtn.textContent = "Add event";
-  cancelBtn.hidden = true;
+  formTitle.textContent = "New event";
+  submitBtn.textContent = "Add";
   resetForm();
+  if (sheet.open) sheet.close();
 }
+sheet.addEventListener("cancel", () => { editingId = null; formTitle.textContent = "New event"; submitBtn.textContent = "Add"; resetForm(); });
+// Tapping the dimmed area above the sheet closes it
+sheet.addEventListener("click", e => { if (e.target === sheet) exitEdit(); });
 
 function startEdit(id) {
   const ev = events.find(e => e.id === id);
@@ -1470,10 +1568,8 @@ function startEdit(id) {
   untilInput.value = ev.until || "";
   notesInput.value = ev.notes || "";
   formTitle.textContent = "Edit event";
-  submitBtn.textContent = "Save changes";
-  cancelBtn.hidden = false;
-  document.getElementById("formCard").open = true;
-  document.getElementById("eventForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  submitBtn.textContent = "Save";
+  openSheet();
 }
 
 cancelBtn.addEventListener("click", exitEdit);
@@ -1556,11 +1652,38 @@ document.getElementById("eventForm").addEventListener("submit", e => {
   viewDate = new Date(y, m - 1, 1);
 
   pendingPet = petName;
-  if (editingId) exitEdit(); else resetForm();
+  exitEdit();
   refresh();
 });
 
-// 8. Month navigation.
+// 8. Tabs. The address ends in #today, #calendar or #pets, so Back and home-screen links work.
+const TAB_TITLES = { today: "Today", calendar: "Calendar", pets: "Pets" };
+function showTab() {
+  const tab = TAB_TITLES[location.hash.slice(1)] ? location.hash.slice(1) : "today";
+  document.body.dataset.tab = tab;
+  if (!sitterPet) document.getElementById("pageTitle").textContent = TAB_TITLES[tab];
+  document.querySelectorAll(".tabbar [data-go]").forEach(b => {
+    if (b.dataset.go === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  // Pets shows one pet at a time, so pick the first if "All pets" is chosen
+  if (tab === "pets" && viewPet.value === "all" && pets.length) { viewPet.value = pets[0]; render(); }
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll(".tabbar [data-go]").forEach(b =>
+  b.addEventListener("click", () => { location.hash = b.dataset.go; }));
+window.addEventListener("hashchange", showTab);
+document.getElementById("tabAdd").addEventListener("click", () => {
+  if (viewPet.value !== "all") { pendingPet = viewPet.value; fillPetLists(); }
+  openSheet();
+});
+showTab();
+
+// Offline and home-screen support (skipped when the page is opened as a file)
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(console.error);
+}
+
+// 9. Month navigation.
 document.getElementById("prev").addEventListener("click", () => {
   viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
   render();

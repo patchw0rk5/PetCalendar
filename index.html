@@ -170,6 +170,8 @@
   .about summary { font-weight: 600; cursor: pointer; }
   .fold summary { cursor: pointer; }
   .fold summary h2 { display: inline; margin: 0; }
+  .summary-line { display: block; margin: 4px 0 0 18px; color: var(--muted); font-size: 0.9rem; }
+  .fold[open] .summary-line { display: none; }
   .fold[open] summary { margin-bottom: 10px; }
   .about h3 { font-size: 0.9rem; margin: 14px 0 4px; }
   .about ul { list-style: disc; padding-left: 20px; }
@@ -217,6 +219,64 @@
   .pet-btn[aria-pressed="true"] .face { border: 3px solid var(--sun); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
   .pet-btn span:last-child { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  /* Health check */
+  .health-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
+  .health-form button.primary { align-self: flex-start; }
+  .health-form fieldset { border: none; padding: 0; margin: 0; }
+  .health-form legend { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg label { flex-direction: row; align-items: center; gap: 0; color: var(--text); font-size: 0.9rem;
+               border: 1px solid var(--border); border-radius: 999px; padding: 0 14px; min-height: 40px; cursor: pointer; background: var(--field); }
+  .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .seg label:has(input:focus-visible) { outline: 3px solid var(--sun); outline-offset: 2px; }
+  .flag { border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.9rem; border: 1px solid; }
+  .flag strong { display: block; }
+  .flag.red { background: #fde8e6; border-color: #e5877c; color: #7a1d12; }
+  .flag.amber { background: #fff3d6; border-color: #e6b44c; color: #6b4a00; }
+  .flag.green { background: #e6f3ea; border-color: #8cc29d; color: #1d5a32; }
+  .fdot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .fdot.red { background: #d64534; } .fdot.amber { background: #e6a817; } .fdot.green { background: #3f9a5c; }
+  .danger-btn { border-color: #d64534; color: #b3261e; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    .flag.red { background: #3d1c18; color: #ffb4a9; } .flag.amber { background: #3a2f12; color: #ffd98a; }
+    .flag.green { background: #16301f; color: #a8e0b8; } .danger-btn { color: #ff8a80; }
+  }
+
+  /* Emergency card: big, plain and high contrast for a stressful moment */
+  dialog.emergency { width: 100%; max-width: 560px; max-height: 100vh; margin: 0 auto; border: none; border-radius: 0 0 20px 20px;
+                     padding: calc(env(safe-area-inset-top) + 16px) 20px 24px; background: var(--card); color: var(--text); position: fixed; top: 0; }
+  dialog.emergency::backdrop { background: rgba(0, 0, 0, 0.6); }
+  .em-head { display: flex; gap: 14px; align-items: center; border-bottom: 3px solid #d64534; padding-bottom: 14px; margin-bottom: 8px; }
+  .em-head img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
+  .em-head div { flex: 1; }
+  .em-head h2 { font-size: 1.6rem; margin: 0; }
+  .em-head p { margin: 0; color: var(--muted); }
+  .em-head .em-label { color: #d64534; font-weight: 700; font-size: 0.85rem; }
+  .em-head button { width: 44px; height: 44px; border-radius: 50%; }
+  #emergencyFacts dt { font-size: 0.8rem; color: var(--muted); margin-top: 12px; }
+  #emergencyFacts dd { margin: 2px 0 0; font-size: 1.15rem; font-weight: 600; white-space: pre-wrap; }
+  #emergencyFacts a { color: var(--accent); }
+
+  /* Moments: a photo timeline per pet */
+  .moment { border-top: 1px solid var(--border); padding: 14px 0; }
+  .moment:first-child { border-top: none; padding-top: 4px; }
+  .moment-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .moment h3 { margin: 0; font-size: 1rem; }
+  .moment time { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+  .moment p { margin: 4px 0 0; white-space: pre-wrap; font-size: 0.9rem; }
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-top: 8px; }
+  .photo-grid button { padding: 0; border: none; background: none; min-height: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; }
+  .photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .moment-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .prompt-card { display: flex; align-items: center; gap: 12px; border-color: var(--sun); }
+  .prompt-card p { flex: 1; margin: 0; }
+  dialog.viewer { border: none; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; }
+  dialog.viewer::backdrop { background: rgba(0, 0, 0, 0.9); }
+  dialog.viewer img { max-width: 100vw; max-height: 90vh; display: block; }
+  dialog.viewer button { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: 12px; width: 44px; height: 44px;
+                         border-radius: 50%; border: none; background: rgba(255,255,255,0.2); color: #fff; font-size: 1.2rem; }
+
   /* Weight */
   .weight-now { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.8rem; font-weight: 700; margin: 0; }
   .weight-change { color: var(--muted); font-size: 0.85rem; margin: 2px 0 10px; }
@@ -227,6 +287,11 @@
   /* App shell: one screen per tab, a bottom tab bar, and a slide-up sheet for adding */
   body { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px); }
   body.sitter { padding-bottom: 24px; }
+  body.sitter .tabbar, body.sitter .sitter-hide { display: none !important; }
+  /* Signed out, or not on the list: view, tick Done and do health checks only */
+  body.guest .owner-only { display: none !important; }
+  .account-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .account-bar[hidden] { display: none; }
   body:not(.sitter)[data-tab="today"]    [data-tab]:not([data-tab~="today"]),
   body:not(.sitter)[data-tab="calendar"] [data-tab]:not([data-tab~="calendar"]),
   body:not(.sitter)[data-tab="pets"]     [data-tab]:not([data-tab~="pets"]) { display: none !important; }
@@ -280,23 +345,30 @@
 <body>
 <main>
   <h1 id="pageTitle">Today</h1>
-  <nav class="pet-row owner-only" id="petRow" aria-label="Choose a pet"></nav>
+  <nav class="pet-row sitter-hide" id="petRow" aria-label="Choose a pet"></nav>
 
   <p class="status sitter-only" id="sitterNote">Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see. <button type="button" onclick="print()">Print this sheet</button></p>
   <p id="status" class="status" hidden></p>
+  <div class="status account-bar sitter-hide" id="accountBar" hidden>
+    <span id="accountText"></span>
+    <button type="button" id="signIn" hidden>Sign in with Google</button>
+  </div>
 
 
-  <section class="card" data-tab="today">
-    <h2 id="upcomingTitle">Next 7 days</h2>
+  <div id="momentPrompts" data-tab="today"></div>
+
+  <details class="card fold" data-tab="today">
+    <summary><h2 id="upcomingTitle">Next 7 days</h2><span class="summary-line" id="upcomingSummary"></span></summary>
     <ul id="upcomingList"></ul>
     <p class="hint">Tap 📅 to add an event to your phone or computer's calendar, with a reminder the day before.</p>
-  </section>
+  </details>
 
 
 
   <section class="card" id="profileCard" data-tab="pets">
     <div class="card-head">
       <h2 id="profileTitle">Pet profile</h2>
+      <button type="button" id="openEmergency" class="danger-btn" hidden>🚨 Emergency card</button>
       <span class="actions owner-only">
         <button type="button" id="shareSitter" hidden>Share with a sitter</button>
         <button type="button" id="editProfile" hidden>Edit profile</button>
@@ -320,6 +392,38 @@
         <button type="button" id="cancelProfile">Cancel</button>
       </div>
     </form>
+  </section>
+
+  <section class="card" id="healthCard" data-tab="pets" hidden>
+    <h2 id="healthTitle">Daily health check</h2>
+    <div id="healthStatus"></div>
+    <form id="healthForm" class="health-form">
+      <fieldset><legend>Eating</legend><div class="seg" data-name="eating"></div></fieldset>
+      <fieldset><legend>Poops</legend><div class="seg" data-name="poop"></div></fieldset>
+      <fieldset><legend>Energy</legend><div class="seg" data-name="energy"></div></fieldset>
+      <label class="full">Anything else (optional)
+        <input id="healthNote" maxlength="120" placeholder="e.g. Sneezing a little after hay">
+      </label>
+      <button class="primary" type="submit">Save today's check</button>
+    </form>
+    <ul id="healthList"></ul>
+    <p class="hint">General guidance, not a diagnosis. If you're worried, call your vet.</p>
+  </section>
+
+  <section class="card owner-only" id="visitsCard" data-tab="pets" hidden>
+    <div class="card-head">
+      <h2 id="visitsTitle">Vet visits</h2>
+      <button type="button" class="primary" id="addVisit">Add a visit</button>
+    </div>
+    <div id="visitsList"></div>
+  </section>
+
+  <section class="card owner-only" id="momentsCard" data-tab="pets" hidden>
+    <div class="card-head">
+      <h2 id="momentsTitle">Moments</h2>
+      <button type="button" class="primary" id="addMoment">Add a moment</button>
+    </div>
+    <div id="momentsList"></div>
   </section>
 
   <section class="card" id="weightCard" data-tab="pets" hidden>
@@ -466,6 +570,20 @@
       <li>Tap <strong>📅</strong> next to an event to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
     </ul>
 
+    <h3>Health</h3>
+    <ul>
+      <li>Under <strong>Pets</strong>, do a 10-second daily check of eating, poops and energy. Anything unusual shows an amber or red flag, and it stays on Today until a normal check.</li>
+      <li>Record vet visits with photos of the invoice or lab results. A visit's cost goes into Spending. Tap 📷 on a vet visit event to record it.</li>
+      <li>Medication with an end date shows "Dose 4 of 10", and a reminder to check supplies near the end.</li>
+      <li><strong>🚨 Emergency card</strong> shows the vet (tap the number to call), allergies, today's medication, microchip and the last health check on one screen.</li>
+    </ul>
+
+    <h3>Moments</h3>
+    <ul>
+      <li>Save milestones with up to 4 photos each under <strong>Pets</strong>, or tap 📷 next to any event in This month's events.</li>
+      <li>On a birthday or adoption day, Today offers to add a photo.</li>
+    </ul>
+
     <h3>Weight and spending</h3>
     <ul>
       <li>With a pet chosen at the top, log their weight to see the trend, and log vet bills, food and supplies to see this month's and this year's spending.</li>
@@ -477,24 +595,108 @@
       <li>It opens full screen from its own icon, and works without signal. Ticks made offline sync when you're back online.</li>
     </ul>
 
+    <h3>Who can edit</h3>
+    <div id="ownersBox">
+      <p id="ownersText" class="hint"></p>
+      <ul id="ownersList"></ul>
+      <form id="ownerForm" class="weight-form" hidden>
+        <label>Add someone by their Google email <input type="email" id="ownerEmail" required placeholder="e.g. partner@gmail.com"></label>
+        <button type="submit">Add</button>
+      </form>
+      <button type="button" id="signOut" hidden>Sign out</button>
+    </div>
+
     <h3>Sharing</h3>
     <ul>
       <li>With a pet chosen at the top, tap <strong>Share with a sitter</strong> to copy a link to a simple care sheet: that pet's profile, calendar and coming-up list, with Done boxes the sitter can tick.</li>
       <li>Everyone with the link sees the same calendar, and changes show up for everyone within a moment.</li>
-      <li>Only share the link with people you trust, as they can add, edit and delete events too.</li>
+      <li>Once you've signed in to protect the calendar, anyone else with the link can only view it, tick Done and do health checks. Only the people under Who can edit can change anything else.</li>
     </ul>
   </details>
 </main>
 
-<nav class="tabbar owner-only" aria-label="Sections">
+<dialog class="sheet owner-only" id="momentSheet" aria-labelledby="momentSheetTitle">
+  <div class="sheet-head">
+    <button type="button" class="link" id="cancelMoment">Cancel</button>
+    <h2 id="momentSheetTitle">New moment</h2>
+    <button class="primary" type="submit" form="momentForm" id="saveMoment">Save</button>
+  </div>
+  <form id="momentForm">
+    <label>Pet <select id="momentPet"></select></label>
+    <label>Date <input type="date" id="momentDate" required></label>
+    <label class="full">What happened
+      <input id="momentTitle" maxlength="60" required placeholder="e.g. First time at the beach">
+    </label>
+    <label class="full">Note (optional)
+      <textarea id="momentNote" maxlength="500" placeholder="e.g. Ran straight for the water, then changed her mind"></textarea>
+    </label>
+    <div class="full">
+      <label>Photos (up to 4)
+        <input type="file" id="momentFiles" accept="image/*" multiple>
+      </label>
+      <div class="photo-grid" id="momentPreview"></div>
+    </div>
+  </form>
+  <p class="hint">Photos are shrunk to phone-screen size so they load quickly and stay free to store.</p>
+</dialog>
+
+<dialog class="sheet owner-only" id="visitSheet" aria-labelledby="visitSheetTitle">
+  <div class="sheet-head">
+    <button type="button" class="link" id="cancelVisit">Cancel</button>
+    <h2 id="visitSheetTitle">Vet visit</h2>
+    <button class="primary" type="submit" form="visitForm">Save</button>
+  </div>
+  <form id="visitForm">
+    <label>Pet <select id="visitPet"></select></label>
+    <label>Date <input type="date" id="visitDate" required></label>
+    <label>Clinic or vet <input id="visitClinic" maxlength="60" placeholder="e.g. Dr Tan, Beecroft"></label>
+    <label>Reason <input id="visitReason" maxlength="80" required placeholder="e.g. Not eating since morning"></label>
+    <label class="full">What the vet found (optional)
+      <textarea id="visitDiagnosis" maxlength="500" placeholder="e.g. Mild GI stasis, gut sounds quiet"></textarea>
+    </label>
+    <label class="full">Medicine given (optional)
+      <input id="visitMeds" maxlength="120" placeholder="e.g. Metacam 0.3 ml daily for 5 days">
+    </label>
+    <label>Cost in S$ (optional) <input type="number" id="visitCost" min="0" max="100000" step="0.01" placeholder="e.g. 120"></label>
+    <div class="full">
+      <label>Invoice or lab result photos (up to 3)
+        <input type="file" id="visitFiles" accept="image/*" multiple>
+      </label>
+      <div class="photo-grid" id="visitPreview"></div>
+    </div>
+  </form>
+  <p class="hint">A new visit with a cost is also added to Spending.</p>
+</dialog>
+
+<dialog class="emergency" id="emergencySheet" aria-labelledby="emergencyName">
+  <div class="em-head">
+    <img id="emergencyPhoto" alt="">
+    <div>
+      <p class="em-label">Emergency card</p>
+      <h2 id="emergencyName"></h2>
+      <p id="emergencyKind"></p>
+    </div>
+    <button type="button" id="closeEmergency" aria-label="Close emergency card">✕</button>
+  </div>
+  <dl id="emergencyFacts"></dl>
+</dialog>
+
+<dialog class="viewer" id="photoViewer" aria-label="Photo">
+  <img id="viewerImg" alt="">
+  <button type="button" id="closeViewer" aria-label="Close photo">✕</button>
+</dialog>
+
+<nav class="tabbar" aria-label="Sections">
   <button type="button" data-go="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Today</span></button>
   <button type="button" data-go="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
   <button type="button" data-go="pets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="9" r="2"/><circle cx="12" cy="6.5" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-2.5 1.8-5 4-5s4 2.5 4 5c0 1.7-1.4 2.5-4 2.5S8 18.7 8 17z"/></svg><span>Pets</span></button>
-  <button type="button" class="add" id="tabAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg><span>Add</span></button>
+  <button type="button" class="add owner-only" id="tabAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg><span>Add</span></button>
 </nav>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -524,12 +726,21 @@ function onError(e) {
 const configured = !firebaseConfig.apiKey.startsWith("PASTE");
 let eventsCol = null;
 let petsCol = null;
+let momentsCol = null;
+let recordsCol = null;
+let householdDoc = null;
+let auth = null;
 if (configured) {
+  const app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
   // Keeps a copy on the phone, so the app opens and ticks save without signal, then sync later
-  const db = initializeFirestore(initializeApp(firebaseConfig),
+  const db = initializeFirestore(app,
     { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   eventsCol = collection(db, "events");
   petsCol = collection(db, "pets");
+  momentsCol = collection(db, "moments");
+  recordsCol = collection(db, "records");
+  householdDoc = doc(db, "config", "household");
 } else {
   showStatus("The shared calendar isn't connected yet. Add your Firebase details to index.html to turn it on.");
 }
@@ -549,6 +760,8 @@ const TYPES = {
 // 2. Events and pets now live online. These lists are kept up to date automatically.
 let events = [];     // every event, from the "events" collection
 let petDocs = [];    // pet names saved in the "pets" collection
+let records = [];    // vet visit records, from the "records" collection
+let moments = [];    // milestones with photos, from the "moments" collection
 let pets = [];       // all pet names (saved pets plus any used in events), sorted
 let pendingPet = null;
 
@@ -590,6 +803,15 @@ if (configured) {
     events = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
     showStatus("");
     refresh();
+  }, onError);
+  // shortcut: loads every moment with its photos; page by pet if albums grow past a few hundred
+  onSnapshot(recordsCol, snap => {
+    records = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+    render();
+  }, onError);
+  onSnapshot(momentsCol, snap => {
+    moments = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+    render();
   }, onError);
   onSnapshot(petsCol, snap => {
     petDocs = snap.docs.map(d => Object.assign({ species: "" }, d.data()));
@@ -726,6 +948,18 @@ function eventOnDay(ev, ds) {
     return d === Math.min(sd, new Date(y, m, 0).getDate());
   }
   return false;
+}
+
+// For a repeating medication with an end date: "Dose 4 of 10 · 6 left"
+function courseText(ev, ds) {
+  if (ev.type !== "medication" || !ev.until || (ev.repeat || "none") === "none") return "";
+  const days = [];
+  for (let d = ev.date, i = 0; d <= ev.until && i < 400; d = nextDay(d), i++) if (eventOnDay(ev, d)) days.push(d);
+  const n = days.indexOf(ds) + 1;
+  if (!n) return "";
+  const left = days.length - n;
+  return "Dose " + n + " of " + days.length + (left ? " · " + left + " left" : " · last dose") +
+         (left > 0 && left <= 3 ? " · check you have enough" : "");
 }
 
 // Plain-words description of how an event repeats
@@ -948,7 +1182,7 @@ function render() {
     const text = document.createElement("span");
     text.className = "text";
     text.textContent = niceDate(item.ds) + (viewPet.value === "all" ? " · " + item.ev.pet : "") + " · " + type.label;
-    const detail = [repeatText(item.ev), item.ev.notes].filter(Boolean).join(" · ");
+    const detail = [courseText(item.ev, item.ds) || repeatText(item.ev), item.ev.notes].filter(Boolean).join(" · ");
     if (detail) {
       const notes = document.createElement("div");
       notes.className = "notes";
@@ -967,7 +1201,17 @@ function render() {
     del.textContent = "Delete";
     del.addEventListener("click", () => deleteEvent(item.ev.id));
 
-    li.append(dot, text, doneLabel, remindButton(item.ev), edit, del);
+    const linked = moments.concat(records).filter(m => m.eventId === item.ev.id && m.date === item.ds).length;
+    const cam = document.createElement("button");
+    cam.type = "button";
+    cam.textContent = linked ? "📷 " + linked : "📷";
+    cam.title = "Add a moment with photos for this day";
+    cam.setAttribute("aria-label", "Add photos for " + item.ev.pet + "'s " + type.label.toLowerCase() + " on " + niceDate(item.ds));
+    cam.addEventListener("click", () => item.ev.type === "vet"
+      ? openVisit({ pet: item.ev.pet, date: item.ds, reason: item.ev.notes, eventId: item.ev.id })
+      : openMoment({ pet: item.ev.pet, date: item.ds, title: type.label, eventId: item.ev.id }));
+
+    li.append(dot, text, doneLabel, remindButton(item.ev), cam, edit, del);
     monthList.appendChild(li);
   });
 
@@ -976,6 +1220,11 @@ function render() {
   renderPetRow();
   renderWeight();
   renderSpending();
+  renderMoments();
+  renderMomentPrompts();
+  renderHealth();
+  renderVisits();
+  document.getElementById("openEmergency").hidden = viewPet.value === "all";
 }
 
 // 6a. "Coming up": events in the next 7 days that haven't been ticked off.
@@ -994,6 +1243,14 @@ function renderUpcoming(shown) {
     shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds) && !isDone(ev, ds))
          .forEach(ev => items.push({ ev: ev, ds: ds, inDays: i }));
   }
+
+  // One line for the folded heading, e.g. "3 to do today · 1 tomorrow"
+  const count = n => items.filter(x => x.inDays === n).length;
+  const plural = (n, w) => n + " " + w;
+  const parts = [count(0) ? plural(count(0), "to do today") : "Nothing left today"];
+  if (count(1)) parts.push(plural(count(1), "tomorrow"));
+  if (items.length - count(0) - count(1)) parts.push(plural(items.length - count(0) - count(1), "later this week"));
+  document.getElementById("upcomingSummary").textContent = parts.join(" · ");
 
   if (items.length === 0) {
     const li = document.createElement("li");
@@ -1033,10 +1290,11 @@ function renderUpcoming(shown) {
     const text = document.createElement("span");
     text.className = "text";
     text.textContent = (viewPet.value === "all" ? item.ev.pet + " · " : "") + type.label;
-    if (item.ev.notes) {
+    const upDetail = [courseText(item.ev, item.ds), item.ev.notes].filter(Boolean).join(" · ");
+    if (upDetail) {
       const notes = document.createElement("div");
       notes.className = "notes";
-      notes.textContent = item.ev.notes;
+      notes.textContent = upDetail;
       text.appendChild(notes);
     }
 
@@ -1163,7 +1421,8 @@ const PROFILE_FIELDS = [
   { key: "foods",     label: "Favourite foods",            hint: "e.g. Coriander, banana (as a treat)" },
   { key: "behaviour", label: "Behaviour",                  hint: "e.g. Shy with strangers, thumps when scared" },
   { key: "habits",    label: "Toilet and drinking habits", hint: "e.g. Litter trained, drinks from a bowl" },
-  { key: "vet",       label: "Vet and emergency contact",  hint: "e.g. Dr Tan, Pet Clinic, 6123 4567" }
+  { key: "vet",       label: "Vet and emergency contact",  hint: "e.g. Dr Tan, Pet Clinic, 6123 4567" },
+  { key: "microchip", label: "Microchip number",           hint: "e.g. 985 141 000 123 456" }
 ];
 
 const profileTitle = document.getElementById("profileTitle");
@@ -1187,17 +1446,17 @@ function showPhotoDraft() {
 
 // Shrinks a photo to at most 400px on its longest side and returns it as a JPEG data URL.
 // shortcut: photos live inside the pet's database entry (1 MB limit), move to Firebase Storage if full-size photos are needed
-function shrinkPhoto(file) {
+function shrinkPhoto(file, maxSide = 400, quality = 0.8) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, 400 / Math.max(img.width, img.height));
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * scale);
       c.height = Math.round(img.height * scale);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL("image/jpeg", 0.8));
+      resolve(c.toDataURL("image/jpeg", quality));
     };
     img.onerror = () => { URL.revokeObjectURL(img.src); reject(new Error("not an image")); };
     img.src = URL.createObjectURL(file);
@@ -1358,6 +1617,469 @@ document.getElementById("weightForm").addEventListener("submit", e => {
   setDoc(doc(petsCol, petId(name)), { name: profileOf(name).name || name, weights: weights }, { merge: true }).catch(onError);
   document.getElementById("weightKg").value = "";
 });
+
+// Moments: milestones with up to 4 photos, one database entry each.
+// Each entry must stay under the database's 1 MB limit, so photos are shrunk to about 900px.
+const MAX_PHOTOS = 4;
+const DOC_LIMIT = 950000;
+const momentSheet = document.getElementById("momentSheet");
+const momentPet = document.getElementById("momentPet");
+const momentFiles = document.getElementById("momentFiles");
+const momentPreview = document.getElementById("momentPreview");
+let momentDraft = null;   // { id?, eventId?, photos: [] } while the sheet is open
+
+function photoButton(src, alt) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.setAttribute("aria-label", "View " + alt + " full size");
+  const img = document.createElement("img");
+  img.src = src;
+  img.alt = alt;
+  img.loading = "lazy";
+  b.appendChild(img);
+  b.addEventListener("click", () => {
+    document.getElementById("viewerImg").src = src;
+    document.getElementById("viewerImg").alt = alt;
+    document.getElementById("photoViewer").showModal();
+  });
+  return b;
+}
+const viewer = document.getElementById("photoViewer");
+document.getElementById("closeViewer").addEventListener("click", () => viewer.close());
+viewer.addEventListener("click", e => { if (e.target === viewer) viewer.close(); });
+
+function drawMomentPreview() {
+  momentPreview.innerHTML = "";
+  momentDraft.photos.forEach((src, i) => {
+    const wrap = document.createElement("div");
+    wrap.style.position = "relative";
+    wrap.appendChild(photoButton(src, "Photo " + (i + 1)));
+    const x = document.createElement("button");
+    x.type = "button";
+    x.textContent = "✕";
+    x.setAttribute("aria-label", "Remove photo " + (i + 1));
+    x.style.cssText = "position:absolute;top:4px;right:4px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--border);";
+    x.addEventListener("click", () => { momentDraft.photos.splice(i, 1); drawMomentPreview(); });
+    wrap.appendChild(x);
+    momentPreview.appendChild(wrap);
+  });
+  momentFiles.disabled = momentDraft.photos.length >= MAX_PHOTOS;
+}
+
+function openMoment(start) {
+  momentDraft = { id: start.id || null, eventId: start.eventId || "", photos: (start.photos || []).slice() };
+  momentPet.innerHTML = "";
+  pets.forEach(n => momentPet.appendChild(new Option(n, n)));
+  momentPet.value = start.pet || (viewPet.value !== "all" ? viewPet.value : pets[0]);
+  document.getElementById("momentDate").value = start.date || todayString();
+  document.getElementById("momentTitle").value = start.title || "";
+  document.getElementById("momentNote").value = start.note || "";
+  document.getElementById("momentSheetTitle").textContent = start.id ? "Edit moment" : "New moment";
+  drawMomentPreview();
+  momentSheet.showModal();
+}
+document.getElementById("addMoment").addEventListener("click", () => openMoment({}));
+document.getElementById("cancelMoment").addEventListener("click", () => momentSheet.close());
+momentSheet.addEventListener("click", e => { if (e.target === momentSheet) momentSheet.close(); });
+
+momentFiles.addEventListener("change", async () => {
+  const room = MAX_PHOTOS - momentDraft.photos.length;
+  const files = Array.from(momentFiles.files).slice(0, room);
+  if (momentFiles.files.length > room) alert("A moment holds up to " + MAX_PHOTOS + " photos, so " + (room === 1 ? "1 more was" : room + " more were") + " added.");
+  for (const f of files) {
+    try { momentDraft.photos.push(await shrinkPhoto(f, 900, 0.7)); }
+    catch { alert(f.name + " couldn't be opened as a photo. Try a JPG or PNG."); }
+  }
+  momentFiles.value = "";
+  drawMomentPreview();
+});
+
+document.getElementById("momentForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!configured) return;
+  let photos = momentDraft.photos;
+  // Very detailed photos can still be large: shrink further until the entry fits
+  const size = () => photos.reduce((t, p) => t + p.length, 0);
+  for (let side = 700; size() > DOC_LIMIT && side >= 300; side -= 200) {
+    photos = await Promise.all(photos.map(p => fetch(p).then(r => r.blob()).then(b => shrinkPhoto(b, side, 0.6))));
+  }
+  const data = {
+    pet: momentPet.value,
+    date: document.getElementById("momentDate").value,
+    title: document.getElementById("momentTitle").value.trim(),
+    note: document.getElementById("momentNote").value.trim(),
+    eventId: momentDraft.eventId,
+    photos: photos
+  };
+  const id = momentDraft.id || (Date.now() + "-" + Math.random().toString(36).slice(2, 7));
+  setDoc(doc(momentsCol, id), data).catch(onError);
+  momentSheet.close();
+});
+
+function renderMoments() {
+  const name = viewPet.value;
+  const card = document.getElementById("momentsCard");
+  card.hidden = name === "all" || !name;
+  if (card.hidden) return;
+  document.getElementById("momentsTitle").textContent = name + "'s moments";
+  const list = document.getElementById("momentsList");
+  list.innerHTML = "";
+  const mine = moments.filter(m => m.pet.toLowerCase() === name.toLowerCase())
+                      .sort((a, b) => b.date.localeCompare(a.date));
+  if (!mine.length) {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = "No moments yet. Add a first photo: their adoption day, a birthday, or just a good nap.";
+    list.appendChild(p);
+    return;
+  }
+  mine.forEach(m => {
+    const box = document.createElement("article");
+    box.className = "moment";
+    const head = document.createElement("div");
+    head.className = "moment-head";
+    const h = document.createElement("h3");
+    h.textContent = m.title;
+    const t = document.createElement("time");
+    t.dateTime = m.date;
+    t.textContent = niceDate(m.date, true);
+    head.append(h, t);
+    box.appendChild(head);
+    if (m.note) {
+      const p = document.createElement("p");
+      p.textContent = m.note;
+      box.appendChild(p);
+    }
+    if (m.photos && m.photos.length) {
+      const grid = document.createElement("div");
+      grid.className = "photo-grid";
+      m.photos.forEach((src, i) => grid.appendChild(photoButton(src, m.title + ", photo " + (i + 1))));
+      box.appendChild(grid);
+    }
+    const actions = document.createElement("div");
+    actions.className = "moment-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => openMoment(m));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.addEventListener("click", () => {
+      if (confirm("Delete the moment \"" + m.title + "\" and its photos? This is deleted for everyone.")) {
+        deleteDoc(doc(momentsCol, m.id)).catch(onError);
+      }
+    });
+    actions.append(edit, del);
+    box.appendChild(actions);
+    list.appendChild(box);
+  });
+}
+
+// On a birthday or adoption day, Today offers to save a moment for it
+function renderMomentPrompts() {
+  const box = document.getElementById("momentPrompts");
+  box.innerHTML = "";
+  // A red or amber health check from today or yesterday stays on Today until things are normal again
+  const yesterday = (() => { const t = new Date(); t.setDate(t.getDate() - 1);
+                             return dateString(t.getFullYear(), t.getMonth(), t.getDate()); })();
+  pets.filter(n => viewPet.value === "all" || n === viewPet.value).forEach(n => {
+    const h = latestHealth(n);
+    if (!h || h.date < yesterday) return;
+    const f = healthFlag(h, speciesOf(n));
+    if (f === "green") return;
+    const card = document.createElement("div");
+    card.className = "flag " + f;
+    card.setAttribute("role", f === "red" ? "alert" : "status");
+    const t = document.createElement("strong");
+    t.textContent = n + ": " + FLAG_TEXT[f][0].toLowerCase();
+    card.append(t, "Eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() + ", energy " +
+                h.energy.toLowerCase() + " (" + (h.date === todayString() ? "today" : "yesterday") + ").");
+    box.appendChild(card);
+  });
+  if (sitterPet) return;
+  const today = todayString();
+  events.filter(ev => TYPES[ev.type] && TYPES[ev.type].yearly && eventOnDay(ev, today))
+    .filter(ev => viewPet.value === "all" || ev.pet.toLowerCase() === viewPet.value.toLowerCase())
+    .filter(ev => !moments.some(m => m.eventId === ev.id && m.date === today))
+    .forEach(ev => {
+      const years = Number(today.slice(0, 4)) - Number(ev.date.slice(0, 4));
+      const what = ev.type === "birthday"
+        ? ev.pet + " turns " + years + " today 🎂"
+        : "It's " + years + " year" + (years === 1 ? "" : "s") + " since " + ev.pet + " came home 🏠";
+      const card = document.createElement("div");
+      card.className = "card prompt-card owner-only";
+      const p = document.createElement("p");
+      p.textContent = what;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "primary";
+      b.textContent = "Add a photo";
+      b.addEventListener("click", () => openMoment({ pet: ev.pet, date: today, eventId: ev.id,
+        title: ev.type === "birthday" ? "Turned " + years : years + (years === 1 ? " year" : " years") + " home" }));
+      card.append(p, b);
+      box.appendChild(card);
+    });
+}
+
+// ---- Daily health check, saved on the pet as health: [{ date, eating, poop, energy, note, by }]
+const HEALTH_CHOICES = {
+  eating: ["Normal", "Less", "None"],
+  poop: ["Normal", "Smaller", "Soft", "None"],
+  energy: ["Normal", "Quiet", "Very low"]
+};
+document.querySelectorAll(".seg").forEach(seg => {
+  HEALTH_CHOICES[seg.dataset.name].forEach((c, i) => {
+    const l = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = seg.dataset.name;
+    input.value = c;
+    input.checked = i === 0;
+    l.append(input, c);
+    seg.appendChild(l);
+  });
+});
+// Species whose gut can stop quickly: no food or no poops is urgent for them
+const FAST_GUT = ["rabbit", "guinea pig", "chinchilla"];
+function healthFlag(h, species) {
+  const fastGut = FAST_GUT.some(x => (species || "").toLowerCase().includes(x));
+  if (h.energy === "Very low") return "red";
+  if (fastGut && (h.eating === "None" || h.poop === "None")) return "red";
+  if (h.eating !== "Normal" || h.poop !== "Normal" || h.energy !== "Normal") return "amber";
+  return "green";
+}
+const FLAG_TEXT = {
+  red: ["Call your vet today", "For rabbits, guinea pigs and chinchillas, no eating or no poops for 12 hours can be an emergency. Very low energy needs a vet the same day."],
+  amber: ["Keep a close eye", "Check again in a few hours. Call your vet if it isn't better within a day, or sooner if it gets worse."],
+  green: ["All normal", "Nothing to watch today."]
+};
+function latestHealth(name) {
+  const list = (profileOf(name).health || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  return list[0] || null;
+}
+function renderHealth() {
+  const name = viewPet.value;
+  const card = document.getElementById("healthCard");
+  card.hidden = name === "all" || !name;
+  if (card.hidden) return;
+  document.getElementById("healthTitle").textContent = name + "'s health check";
+  const species = speciesOf(name);
+  const list = (profileOf(name).health || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const status = document.getElementById("healthStatus");
+  status.innerHTML = "";
+  const last = list[0];
+  if (last) {
+    const f = healthFlag(last, species);
+    const box = document.createElement("div");
+    box.className = "flag " + f;
+    box.setAttribute("role", f === "red" ? "alert" : "status");
+    const t = document.createElement("strong");
+    t.textContent = FLAG_TEXT[f][0] + (last.date === todayString() ? " (today)" : " (last checked " + niceDate(last.date) + ")");
+    box.append(t, FLAG_TEXT[f][1]);
+    status.appendChild(box);
+  }
+  const ul = document.getElementById("healthList");
+  ul.innerHTML = "";
+  list.slice(0, 7).forEach(h => {
+    const li = document.createElement("li");
+    const dot = document.createElement("span");
+    dot.className = "fdot " + healthFlag(h, species);
+    const text = document.createElement("span");
+    text.className = "text";
+    text.textContent = niceDate(h.date) + " · Eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() +
+                       ", energy " + h.energy.toLowerCase() + (h.note ? ". " + h.note : "") + (h.by ? " (" + h.by + ")" : "");
+    li.append(dot, text);
+    ul.appendChild(li);
+  });
+}
+document.getElementById("healthForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = viewPet.value;
+  if (!configured || name === "all") return;
+  const form = e.target;
+  const entry = { date: todayString(), eating: form.eating.value, poop: form.poop.value, energy: form.energy.value,
+                  note: document.getElementById("healthNote").value.trim(), by: myName() };
+  // One check per day: saving again today replaces this morning's
+  const health = (profileOf(name).health || []).filter(h => h.date !== entry.date).concat([entry]);
+  setDoc(doc(petsCol, petId(name)), { name: profileOf(name).name || name, health: health }, { merge: true }).catch(onError);
+  document.getElementById("healthNote").value = "";
+});
+
+// ---- Vet visit records: one database entry each, with up to 3 invoice or lab photos
+const visitSheet = document.getElementById("visitSheet");
+const visitFiles = document.getElementById("visitFiles");
+let visitDraft = null;
+function drawVisitPreview() {
+  const box = document.getElementById("visitPreview");
+  box.innerHTML = "";
+  visitDraft.photos.forEach((src, i) => box.appendChild(photoButton(src, "Document " + (i + 1))));
+  visitFiles.disabled = visitDraft.photos.length >= 3;
+}
+function openVisit(start) {
+  visitDraft = { id: start.id || null, eventId: start.eventId || "", photos: (start.photos || []).slice() };
+  const sel = document.getElementById("visitPet");
+  sel.innerHTML = "";
+  pets.forEach(n => sel.appendChild(new Option(n, n)));
+  sel.value = start.pet || (viewPet.value !== "all" ? viewPet.value : pets[0]);
+  document.getElementById("visitDate").value = start.date || todayString();
+  ["clinic", "reason", "diagnosis", "meds"].forEach(k =>
+    document.getElementById("visit" + k.charAt(0).toUpperCase() + k.slice(1)).value = start[k] || "");
+  document.getElementById("visitCost").value = start.cost || "";
+  drawVisitPreview();
+  visitSheet.showModal();
+}
+document.getElementById("addVisit").addEventListener("click", () => openVisit({}));
+document.getElementById("cancelVisit").addEventListener("click", () => visitSheet.close());
+visitSheet.addEventListener("click", e => { if (e.target === visitSheet) visitSheet.close(); });
+visitFiles.addEventListener("change", async () => {
+  for (const f of Array.from(visitFiles.files).slice(0, 3 - visitDraft.photos.length)) {
+    // Documents need to stay readable, so they keep more detail than moment photos
+    try { visitDraft.photos.push(await shrinkPhoto(f, 1200, 0.7)); }
+    catch { alert(f.name + " couldn't be opened as a photo. Try a JPG or PNG."); }
+  }
+  visitFiles.value = "";
+  drawVisitPreview();
+});
+document.getElementById("visitForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!configured) return;
+  let photos = visitDraft.photos;
+  const size = () => photos.reduce((t, p) => t + p.length, 0);
+  for (let side = 1000; size() > DOC_LIMIT && side >= 400; side -= 200) {
+    photos = await Promise.all(photos.map(p => fetch(p).then(r => r.blob()).then(b => shrinkPhoto(b, side, 0.6))));
+  }
+  const cost = Math.round(Number(document.getElementById("visitCost").value || 0) * 100) / 100;
+  const data = {
+    pet: document.getElementById("visitPet").value,
+    date: document.getElementById("visitDate").value,
+    clinic: document.getElementById("visitClinic").value.trim(),
+    reason: document.getElementById("visitReason").value.trim(),
+    diagnosis: document.getElementById("visitDiagnosis").value.trim(),
+    meds: document.getElementById("visitMeds").value.trim(),
+    cost: cost,
+    eventId: visitDraft.eventId,
+    photos: photos
+  };
+  const isNew = !visitDraft.id;
+  const id = visitDraft.id || (Date.now() + "-" + Math.random().toString(36).slice(2, 7));
+  setDoc(doc(recordsCol, id), data).catch(onError);
+  if (isNew && cost > 0) {
+    saveExpenses(data.pet, (profileOf(data.pet).expenses || []).concat([{
+      id: "visit-" + id, date: data.date, amount: cost, cat: "Vet", note: data.clinic || data.reason }]));
+  }
+  visitSheet.close();
+});
+function renderVisits() {
+  const name = viewPet.value;
+  const card = document.getElementById("visitsCard");
+  card.hidden = name === "all" || !name;
+  if (card.hidden) return;
+  document.getElementById("visitsTitle").textContent = name + "'s vet visits";
+  const list = document.getElementById("visitsList");
+  list.innerHTML = "";
+  const mine = records.filter(v => v.pet.toLowerCase() === name.toLowerCase()).sort((a, b) => b.date.localeCompare(a.date));
+  if (!mine.length) {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = "No visits recorded yet. Add one after each vet trip, with a photo of the invoice, so the next vet has the history.";
+    list.appendChild(p);
+    return;
+  }
+  mine.forEach(v => {
+    const box = document.createElement("article");
+    box.className = "moment";
+    const head = document.createElement("div");
+    head.className = "moment-head";
+    const h = document.createElement("h3");
+    h.textContent = v.reason;
+    const t = document.createElement("time");
+    t.dateTime = v.date;
+    t.textContent = niceDate(v.date, true);
+    head.append(h, t);
+    box.appendChild(head);
+    [["Clinic", v.clinic], ["Found", v.diagnosis], ["Medicine", v.meds], ["Cost", v.cost ? money(v.cost) : ""]]
+      .filter(x => x[1]).forEach(([k, val]) => {
+        const p = document.createElement("p");
+        const b = document.createElement("strong");
+        b.textContent = k + ": ";
+        p.append(b, val);
+        box.appendChild(p);
+      });
+    if (v.photos && v.photos.length) {
+      const grid = document.createElement("div");
+      grid.className = "photo-grid";
+      v.photos.forEach((src, i) => grid.appendChild(photoButton(src, v.reason + ", document " + (i + 1))));
+      box.appendChild(grid);
+    }
+    const actions = document.createElement("div");
+    actions.className = "moment-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => openVisit(v));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.addEventListener("click", () => {
+      if (confirm("Delete the vet visit on " + niceDate(v.date, true) + "? This is deleted for everyone.")) {
+        deleteDoc(doc(recordsCol, v.id)).catch(onError);
+      }
+    });
+    actions.append(edit, del);
+    box.appendChild(actions);
+    list.appendChild(box);
+  });
+}
+
+// ---- Emergency card: everything a stranger or a new vet needs, on one screen
+const emergencySheet = document.getElementById("emergencySheet");
+document.getElementById("openEmergency").addEventListener("click", () => {
+  const name = viewPet.value;
+  if (name === "all") return;
+  const p = profileOf(name);
+  document.getElementById("emergencyName").textContent = name;
+  document.getElementById("emergencyKind").textContent =
+    [p.species, sinceEvent(name, "birthday") && sinceEvent(name, "birthday") + " old"].filter(Boolean).join(", ");
+  const img = document.getElementById("emergencyPhoto");
+  img.src = p.photo || "";
+  img.hidden = !p.photo;
+  const today = todayString();
+  const meds = events.filter(ev => ev.type === "medication" && ev.pet.toLowerCase() === name.toLowerCase() && eventOnDay(ev, today))
+                     .map(ev => [ev.notes || "Medication", courseText(ev, today)].filter(Boolean).join(" · "));
+  const last = latestHealth(name);
+  const facts = [
+    ["Vet", p.vet || "Not added yet"],
+    ["Allergies", p.allergies || "None recorded"],
+    ["Medication today", meds.join("\n") || "None"],
+    ["Microchip", p.microchip || "Not added yet"],
+    ["Last health check", last ? FLAG_TEXT[healthFlag(last, p.species)][0] + ", " + niceDate(last.date, true) +
+      (last.note ? ". " + last.note : "") : "None yet"],
+    ["Behaviour", p.behaviour]
+  ].filter(f => f[1]);
+  const dl = document.getElementById("emergencyFacts");
+  dl.innerHTML = "";
+  facts.forEach(([k, v]) => {
+    const dt = document.createElement("dt");
+    dt.textContent = k;
+    const dd = document.createElement("dd");
+    // Turn the first phone number in the vet line into a tap-to-call link
+    const phone = k === "Vet" && v.match(/\+?\d[\d ]{6,}\d/);
+    if (phone) {
+      const a = document.createElement("a");
+      a.href = "tel:" + phone[0].replace(/ /g, "");
+      a.textContent = phone[0];
+      const [before, after] = [v.slice(0, phone.index), v.slice(phone.index + phone[0].length)];
+      dd.append(before, a, after);
+    } else {
+      dd.textContent = v;
+    }
+    dl.append(dt, dd);
+  });
+  emergencySheet.showModal();
+});
+document.getElementById("closeEmergency").addEventListener("click", () => emergencySheet.close());
+emergencySheet.addEventListener("click", e => { if (e.target === emergencySheet) emergencySheet.close(); });
 
 // Spending, saved on the pet as a list of { id, date, amount, cat, note }
 const SPEND_CATS = ["Food", "Vet", "Medication", "Grooming", "Supplies", "Insurance", "Other"];
@@ -1576,10 +2298,13 @@ deletePetBtn.addEventListener("click", () => {
   if (name === "all" || !configured) return;
   const theirs = events.filter(e => e.pet.toLowerCase() === name.toLowerCase());
   const count = theirs.length ? " and their " + theirs.length + " event" + (theirs.length === 1 ? "" : "s") : "";
-  if (!confirm("Delete " + name + count + " and their profile? This is deleted for everyone and can't be undone.")) return;
+  const pics = moments.filter(m => m.pet.toLowerCase() === name.toLowerCase()).length;
+  if (!confirm("Delete " + name + count + (pics ? ", " + pics + " moment" + (pics === 1 ? "" : "s") : "") + " and their profile? This is deleted for everyone and can't be undone.")) return;
   if (editingId && theirs.some(e => e.id === editingId)) exitEdit();
   theirs.forEach(e => deleteDoc(doc(eventsCol, e.id)).catch(onError));
   deleteDoc(doc(petsCol, petId(name))).catch(onError);
+  moments.filter(m => m.pet.toLowerCase() === name.toLowerCase())
+         .forEach(m => deleteDoc(doc(momentsCol, m.id)).catch(onError));
   viewPet.value = "all";
   render();
 });
@@ -1650,6 +2375,90 @@ document.getElementById("eventForm").addEventListener("submit", e => {
   pendingPet = petName;
   exitEdit();
   refresh();
+});
+
+// 7b. Accounts. Until someone signs in to protect the calendar, everyone can edit (as before).
+// After that, only emails on the household's owners list can edit; everyone else can view,
+// tick Done and do health checks. The database rules (firestore.rules) enforce the same thing.
+let currentUser = null;
+let owners = null;        // null until loaded; [] means nobody has claimed the calendar yet
+const accountBar = document.getElementById("accountBar");
+function isOwner() {
+  return !owners || !owners.length || (currentUser && owners.includes((currentUser.email || "").toLowerCase()));
+}
+function renderAccount() {
+  const claimed = owners && owners.length;
+  const owner = isOwner();
+  document.body.classList.toggle("guest", !owner && !sitterPet);
+  const text = document.getElementById("accountText");
+  const signInBtn = document.getElementById("signIn");
+  accountBar.hidden = !!(currentUser && owner && claimed) || owners === null;
+  signInBtn.hidden = !!currentUser;
+  if (!claimed) {
+    text.textContent = currentUser ? "Signed in as " + currentUser.email + "." : "Anyone with the link can edit this calendar. Sign in to protect it.";
+    if (currentUser) {
+      const claim = document.createElement("button");
+      claim.type = "button";
+      claim.className = "primary";
+      claim.textContent = "Make me the owner";
+      claim.addEventListener("click", () =>
+        setDoc(householdDoc, { owners: [currentUser.email.toLowerCase()] }).catch(onError));
+      text.append(" ", claim);
+    }
+  } else if (!currentUser) {
+    text.textContent = "View only. You can tick Done and do health checks.";
+  } else if (!owner) {
+    text.textContent = currentUser.email + " can view only. Ask an owner to add you under Who can edit.";
+  }
+  // Who can edit, in About
+  document.getElementById("ownersText").textContent = claimed
+    ? "These Google accounts can add, edit and delete. Everyone else with the link can view, tick Done and do health checks."
+    : "Nobody has signed in to protect this calendar yet, so anyone with the link can edit.";
+  const ul = document.getElementById("ownersList");
+  ul.innerHTML = "";
+  (owners || []).forEach(email => {
+    const li = document.createElement("li");
+    const span = document.createElement("span");
+    span.className = "text";
+    span.textContent = email + (currentUser && email === currentUser.email.toLowerCase() ? " (you)" : "");
+    li.appendChild(span);
+    if (owner && owners.length > 1) {
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.textContent = "Remove";
+      rm.addEventListener("click", () => {
+        if (confirm("Remove " + email + "? They'll only be able to view.")) {
+          setDoc(householdDoc, { owners: owners.filter(e => e !== email) }).catch(onError);
+        }
+      });
+      li.appendChild(rm);
+    }
+    ul.appendChild(li);
+  });
+  document.getElementById("ownerForm").hidden = !(claimed && owner && currentUser);
+  document.getElementById("signOut").hidden = !currentUser;
+}
+if (configured) {
+  onAuthStateChanged(auth, u => { currentUser = u; renderAccount(); });
+  getRedirectResult(auth).catch(onError);
+  onSnapshot(householdDoc, snap => {
+    owners = snap.exists() ? (snap.data().owners || []) : [];
+    renderAccount();
+  }, onError);
+}
+document.getElementById("signIn").addEventListener("click", () => {
+  const provider = new GoogleAuthProvider();
+  // Home-screen apps on iPhone can't open pop-ups, so they go to Google's page and come back
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  (standalone ? signInWithRedirect(auth, provider) : signInWithPopup(auth, provider)).catch(onError);
+});
+document.getElementById("signOut").addEventListener("click", () => signOut(auth));
+document.getElementById("ownerForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
+  if (!email || owners.includes(email)) return;
+  setDoc(householdDoc, { owners: owners.concat([email]) }).catch(onError);
+  document.getElementById("ownerEmail").value = "";
 });
 
 // 8. Tabs. The address ends in #today, #calendar or #pets, so Back and home-screen links work.

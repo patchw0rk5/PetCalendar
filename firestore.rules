@@ -1,0 +1,47 @@
+rules_version = '2';
+// Paste into Firebase console > Firestore Database > Rules, then Publish.
+// Covers the live calendar (events, pets, moments, records, config) and the lab copy (lab-*).
+// Until someone signs in and taps "Make me the owner", each calendar stays open to anyone with the link.
+// After that, only its owners can edit; everyone else can view, tick Done and save health checks.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    // prefix is "" for the live calendar and "lab-" for the lab copy
+    function householdPath(prefix) {
+      return /databases/$(database)/documents/$(prefix + 'config')/household;
+    }
+    function canEdit(prefix) {
+      return !exists(householdPath(prefix))
+        || (signedIn() && request.auth.token.email.lower() in get(householdPath(prefix)).data.owners);
+    }
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+    function prefixOf(col) {
+      return col.matches('lab-.*') ? 'lab-' : '';
+    }
+
+    // Who can edit: the first signed-in person claims it with only their own email
+    match /{col}/household {
+      allow read: if col == 'config' || col == 'lab-config';
+      allow create: if (col == 'config' || col == 'lab-config') && signedIn()
+        && request.resource.data.owners == [request.auth.token.email.lower()];
+      allow update: if (col == 'config' || col == 'lab-config') && canEdit(prefixOf(col))
+        && request.resource.data.owners.size() > 0;
+    }
+
+    match /{col}/{id} {
+      allow read: if col in ['events', 'pets', 'moments', 'records', 'lab-events', 'lab-pets', 'lab-moments', 'lab-records'];
+      allow create, delete: if col in ['events', 'pets', 'moments', 'records', 'lab-events', 'lab-pets', 'lab-moments', 'lab-records']
+        && canEdit(prefixOf(col));
+      allow update: if col in ['events', 'pets', 'moments', 'records', 'lab-events', 'lab-pets', 'lab-moments', 'lab-records']
+        && (canEdit(prefixOf(col))
+            // Sitters and viewers can tick Done and save a health check
+            || (col in ['events', 'lab-events'] && onlyChanges(['done', 'doneBy']))
+            || (col in ['pets', 'lab-pets'] && onlyChanges(['health'])));
+    }
+  }
+}

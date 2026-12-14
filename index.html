@@ -352,9 +352,24 @@
     #monthList li .donebox { margin-left: 32px; margin-right: auto; }
     .cell { min-height: 58px; }
   }
+  /* Paw-trail loader: fades in only if loading takes over 0.3s */
+  #loader { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--bg);
+            animation: loaderIn .2s .3s both; transition: opacity .25s; }
+  #loader.done { opacity: 0; pointer-events: none; }
+  #loader .paws { position: relative; width: 150px; height: 90px; }
+  #loader svg { position: absolute; width: 26px; height: 26px; fill: var(--accent); opacity: 0; transform: rotate(70deg); animation: paw 1.6s infinite; }
+  #loader svg:nth-child(1) { left: 0; top: 52px; }
+  #loader svg:nth-child(2) { left: 34px; top: 26px; animation-delay: .25s; }
+  #loader svg:nth-child(3) { left: 70px; top: 52px; animation-delay: .5s; }
+  #loader svg:nth-child(4) { left: 106px; top: 26px; animation-delay: .75s; }
+  #loader p { margin: 14px 0 0; text-align: center; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 700; color: var(--accent); }
+  @keyframes loaderIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes paw { 0% { opacity: 0; } 15%, 55% { opacity: 1; } 75%, 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #loader svg { animation: none; opacity: 1; } }
 </style>
 </head>
 <body>
+<div id="loader" role="status" aria-label="Loading your calendar"><div><div class="paws" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg></div><p>Pet Calendar</p></div></div>
 <main>
   <h1 id="pageTitle">Today</h1>
   <nav class="pet-row sitter-hide" id="petRow" aria-label="Choose a pet"></nav>
@@ -738,8 +753,16 @@ function showStatus(message) {
   statusBox.textContent = message;
   statusBox.hidden = !message;
 }
+function hideLoader() {
+  const l = document.getElementById("loader");
+  if (!l || l.classList.contains("done")) return;
+  l.classList.add("done");
+  setTimeout(() => l.remove(), 300);
+}
+
 function onError(e) {
   console.error(e);
+  hideLoader();
   showStatus("Couldn't reach the shared calendar (" + (e && e.message ? e.message : "unknown error") +
              "). Changes may not be saved or shared right now.");
 }
@@ -825,6 +848,7 @@ if (configured) {
     events = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
     showStatus("");
     refresh();
+    hideLoader();
   }, onError);
   // shortcut: loads every moment with its photos; page by pet if albums grow past a few hundred
   onSnapshot(recordsCol, snap => {
@@ -842,7 +866,7 @@ if (configured) {
 
   // One-time move of events saved in this browser by the earlier version of the page.
   migrateLocalEvents();
-}
+} else hideLoader();
 
 async function migrateLocalEvents() {
   try {

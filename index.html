@@ -159,6 +159,9 @@
     width: 100%;
   }
 
+  .status.lab { background: #eef6ff; border-color: #9cc3ee; }
+  body:not(.sitter) .sitter-only, body.sitter .owner-only { display: none !important; }
+
   @media (max-width: 520px) {
     .cell { min-height: 58px; }
     .chip { font-size: 0.6rem; }
@@ -167,11 +170,13 @@
 </head>
 <body>
 <main>
-  <h1>🐾 Pet Calendar</h1>
+  <h1 id="pageTitle">🐾 Pet Calendar</h1>
 
+  <p class="status lab owner-only">🧪 Lab copy. Changes here don't touch the real Pet Calendar.</p>
+  <p class="status sitter-only" id="sitterNote">Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see.</p>
   <p id="status" class="status" hidden></p>
 
-  <details class="card about">
+  <details class="card about owner-only">
     <summary>About this calendar</summary>
 
     <h3>Your pets</h3>
@@ -214,6 +219,7 @@
 
     <h3>Sharing</h3>
     <ul>
+      <li>With a pet chosen under <strong>Show</strong>, tap <strong>Share with a sitter</strong> to copy a link to a simple care sheet: that pet's profile, calendar and coming-up list, with Done boxes the sitter can tick.</li>
       <li>Everyone with the link sees the same calendar, and changes show up for everyone within a moment.</li>
       <li>Only share the link with people you trust, as they can add, edit and delete events too.</li>
     </ul>
@@ -225,7 +231,7 @@
     <p class="hint">Tap 📅 Remind me to add an event to your phone or computer's calendar.</p>
   </details>
 
-  <details class="card fold" id="formCard">
+  <details class="card fold owner-only" id="formCard">
     <summary><h2 id="formTitle">Add an event</h2></summary>
     <form id="eventForm">
       <label>Pet
@@ -276,7 +282,7 @@
   </details>
 
   <section class="card">
-    <div class="filter">
+    <div class="filter owner-only">
       <label for="viewPet" style="flex-direction:row; align-items:center; gap:8px;">Show:</label>
       <select id="viewPet"></select>
       <label for="showDone" style="flex-direction:row; align-items:center; gap:8px;">Done events:</label>
@@ -302,7 +308,10 @@
   <section class="card" id="profileCard">
     <div class="card-head">
       <h2 id="profileTitle">Pet profile</h2>
-      <button type="button" id="editProfile" hidden>Edit profile</button>
+      <span class="actions owner-only">
+        <button type="button" id="shareSitter" hidden>Share with a sitter</button>
+        <button type="button" id="editProfile" hidden>Edit profile</button>
+      </span>
     </div>
     <p class="hint" id="profileHint">Choose a pet under "Show" to see their profile.</p>
     <img class="pet-photo" id="profilePhoto" alt="" hidden>
@@ -323,7 +332,7 @@
     </form>
   </section>
 
-  <details class="card fold">
+  <details class="card fold owner-only">
     <summary><h2>This month's events</h2></summary>
     <ul id="monthList"></ul>
   </details>
@@ -362,8 +371,9 @@ let eventsCol = null;
 let petsCol = null;
 if (configured) {
   const db = getFirestore(initializeApp(firebaseConfig));
-  eventsCol = collection(db, "events");
-  petsCol = collection(db, "pets");
+  // Lab copy: its own collections, so experiments never touch the live calendar
+  eventsCol = collection(db, "lab-events");
+  petsCol = collection(db, "lab-pets");
 } else {
   showStatus("The shared calendar isn't connected yet. Add your Firebase details to index.html to turn it on.");
 }
@@ -489,6 +499,14 @@ const OTHER_SPECIES = "__other__";
 
 const NEW_PET = "__new__";
 
+// Sitter view: a link like ?sitter=Mochi shows only Mochi's profile, calendar and coming-up list.
+// shortcut: anyone with the main link can still edit everything, so this is tidier, not private
+const sitterPet = new URLSearchParams(location.search).get("sitter");
+if (sitterPet) {
+  document.body.classList.add("sitter");
+  document.getElementById("pageTitle").textContent = "🐾 " + sitterPet + "'s care sheet";
+}
+
 // 4. Dates are stored as text like "2026-11-18".
 function dateString(year, month, day) {
   return year + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
@@ -611,7 +629,7 @@ function fillPetLists() {
   updateNewPetField();
 
   // Calendar filter: all pets, or one pet
-  const viewChoice = viewPet.value || "all";
+  const viewChoice = (sitterPet && pets.find(p => p.toLowerCase() === sitterPet.toLowerCase())) || viewPet.value || "all";
   viewPet.innerHTML = "";
   const all = document.createElement("option");
   all.value = "all";
@@ -716,7 +734,7 @@ function render() {
     num.textContent = day;
     cell.appendChild(num);
 
-    shown.filter(ev => eventOnDay(ev, ds) && (showDone.value === "show" || !isDone(ev, ds))).forEach(ev => {
+    shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds) && (showDone.value === "show" || !isDone(ev, ds))).forEach(ev => {
       const type = TYPES[ev.type];
       const chip = document.createElement("span");
       chip.className = "chip";
@@ -948,7 +966,8 @@ const PROFILE_FIELDS = [
   { key: "allergies", label: "Allergies",                  hint: "e.g. None known" },
   { key: "foods",     label: "Favourite foods",            hint: "e.g. Coriander, banana (as a treat)" },
   { key: "behaviour", label: "Behaviour",                  hint: "e.g. Shy with strangers, thumps when scared" },
-  { key: "habits",    label: "Toilet and drinking habits", hint: "e.g. Litter trained, drinks from a bowl" }
+  { key: "habits",    label: "Toilet and drinking habits", hint: "e.g. Litter trained, drinks from a bowl" },
+  { key: "vet",       label: "Vet and emergency contact",  hint: "e.g. Dr Tan, Pet Clinic, 6123 4567" }
 ];
 
 const profileTitle = document.getElementById("profileTitle");
@@ -1039,23 +1058,52 @@ function renderProfile() {
   profileForm.hidden = !editing;
   profileView.hidden = editing;
   editProfileBtn.hidden = editing;
+  shareSitterBtn.hidden = editing;
   profilePhoto.src = p.photo || "";
   profilePhoto.alt = "Photo of " + name;
   profilePhoto.hidden = editing || !p.photo;
 
   profileView.innerHTML = "";
-  [{ key: "species", label: "Pet type" }].concat(PROFILE_FIELDS).forEach(f => {
+  const ages = { age: sinceEvent(name, "birthday"), together: sinceEvent(name, "adoption") };
+  [{ key: "species", label: "Pet type" }, { key: "age", label: "Age" }, { key: "together", label: "With you for" }]
+    .filter(f => f.key === "species" || ages[f.key]).concat(PROFILE_FIELDS).forEach(f => {
     const box = document.createElement("div");
     box.className = "profile-item";
     const h = document.createElement("h3");
     h.textContent = f.label;
     const v = document.createElement("p");
-    v.textContent = p[f.key] || "Not added yet";
-    if (!p[f.key]) v.className = "empty";
+    const val = ages[f.key] || p[f.key];
+    v.textContent = val || "Not added yet";
+    if (!val) v.className = "empty";
     box.append(h, v);
     profileView.appendChild(box);
   });
 }
+
+// "3 years, 2 months" since the pet's earliest birthday or adoption day event, or "" if none
+function sinceEvent(name, type) {
+  const dates = events.filter(e => e.type === type && e.pet.toLowerCase() === name.toLowerCase()).map(e => e.date).sort();
+  if (!dates.length) return "";
+  const [y, m, d] = dates[0].split("-").map(Number);
+  const t = new Date();
+  let months = (t.getFullYear() - y) * 12 + (t.getMonth() + 1 - m) - (t.getDate() < d ? 1 : 0);
+  if (months < 0) return "";
+  const yrs = Math.floor(months / 12), mos = months % 12;
+  const part = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  return [yrs && part(yrs, "year"), (mos || !yrs) && part(mos, "month")].filter(Boolean).join(", ");
+}
+
+const shareSitterBtn = document.getElementById("shareSitter");
+shareSitterBtn.addEventListener("click", async () => {
+  const link = location.origin + location.pathname + "?sitter=" + encodeURIComponent(viewPet.value);
+  try {
+    await navigator.clipboard.writeText(link);
+    shareSitterBtn.textContent = "Link copied";
+    setTimeout(() => { shareSitterBtn.textContent = "Share with a sitter"; }, 2000);
+  } catch {
+    prompt("Copy this link for your sitter:", link);
+  }
+});
 
 editProfileBtn.addEventListener("click", () => {
   const name = viewPet.value;

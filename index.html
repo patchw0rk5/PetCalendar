@@ -58,6 +58,9 @@
     color: var(--text);
   }
   button { cursor: pointer; }
+  button, select, input:not([type="checkbox"]):not([type="file"]) { min-height: 40px; }
+  input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+  @media (pointer: coarse) { button, select, input:not([type="checkbox"]):not([type="file"]) { min-height: 44px; } }
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); align-self: end; }
   .notes-field { grid-column: 1 / -1; }
   .notes-field input { width: 100%; }
@@ -131,7 +134,8 @@
   }
   li .text { flex: 1; }
   li .notes { color: var(--muted); font-size: 0.8rem; }
-  li button { padding: 4px 8px; font-size: 0.75rem; }
+  li button { padding: 4px 10px; font-size: 0.8rem; }
+  .remind { min-width: 40px; font-size: 1rem; }
   .about summary { font-weight: 600; cursor: pointer; }
   .fold summary { cursor: pointer; }
   .fold summary h2 { display: inline; margin: 0; }
@@ -146,7 +150,6 @@
   li.dayhead { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 700; font-size: 0.95rem;
                padding: 14px 0 4px; border-top: none; color: var(--accent); }
   li.dayhead.soon { color: var(--text); }
-  .remind { white-space: nowrap; }
 
   /* Pet profile */
   .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
@@ -196,6 +199,10 @@
   }
 
   @media (max-width: 520px) {
+    /* Event rows: text on its own line, actions underneath, so neither gets squeezed */
+    #monthList li { flex-wrap: wrap; }
+    #monthList li .text { flex: 1 1 calc(100% - 40px); }
+    #monthList li .donebox { margin-left: 32px; margin-right: auto; }
     .cell { min-height: 58px; }
     .chip { font-size: 0.6rem; }
   }
@@ -214,7 +221,7 @@
   <details class="card fold" open>
     <summary><h2 id="upcomingTitle">Coming up in the next 7 days</h2></summary>
     <ul id="upcomingList"></ul>
-    <p class="hint">Tap 📅 Remind me to add an event to your phone or computer's calendar.</p>
+    <p class="hint">Tap 📅 to add an event to your phone or computer's calendar, with a reminder the day before.</p>
   </details>
 
 
@@ -257,6 +264,20 @@
       <button class="primary" type="submit">Add weight</button>
     </form>
     <p class="hint owner-only">Weigh at the same time of day for a fair comparison. A steady drop is worth a vet check.</p>
+  </section>
+
+  <section class="card owner-only" id="spendCard" hidden>
+    <h2 id="spendTitle">Spending</h2>
+    <p class="weight-now" id="spendMonth"></p>
+    <p class="weight-change" id="spendYear"></p>
+    <ul id="spendList"></ul>
+    <form class="weight-form" id="spendForm">
+      <label>Date <input type="date" id="spendDate" required></label>
+      <label>Amount (S$) <input type="number" id="spendAmount" min="0.01" max="100000" step="0.01" required placeholder="e.g. 45.50"></label>
+      <label>Type <select id="spendCat"></select></label>
+      <label>What for (optional) <input id="spendNote" maxlength="60" placeholder="e.g. Hay, 2 kg"></label>
+      <button class="primary" type="submit">Add spending</button>
+    </form>
   </section>
 
   <section class="card">
@@ -330,6 +351,7 @@
     </form>
     <p class="hint">Tap a day on the calendar to fill in its date. More tips are under About this calendar.</p>
   </details>
+
   <details class="card fold owner-only">
     <summary><h2>This month's events</h2></summary>
     <ul id="monthList"></ul>
@@ -372,7 +394,13 @@
     <ul>
       <li><strong>Coming up</strong> lists the next 7 days, with today and tomorrow highlighted. It lists all pets, or just the one chosen at the top.</li>
       <li>Tick <strong>Done</strong> on an event, in Coming up or This month's events, to mark it off. It drops off the Coming up list, and the calendar hides it too. Set <strong>Done events</strong> to Show to see ticked-off events again, or to untick one.</li>
-      <li>Tap <strong>📅 Remind me</strong> to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
+      <li>The first time you tick Done, you're asked for your first name, so everyone can see who did each task.</li>
+      <li>Tap <strong>📅</strong> next to an event to save an event to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
+    </ul>
+
+    <h3>Weight and spending</h3>
+    <ul>
+      <li>With a pet chosen at the top, log their weight to see the trend, and log vet bills, food and supplies to see this month's and this year's spending.</li>
     </ul>
 
     <h3>Sharing</h3>
@@ -386,7 +414,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove }
+import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -636,9 +664,22 @@ function repeatText(ev) {
 function isDone(ev, ds) {
   return Array.isArray(ev.done) && ev.done.includes(ds);
 }
+// Who is using this device, so a tick can say "Done by Sam". Asked once, then remembered here.
+function myName() {
+  let name = localStorage.getItem("petcalendar.me");
+  if (name === null) {
+    name = (prompt("Your first name? It shows next to the tasks you tick, so everyone knows who did them.") || "").trim().slice(0, 20);
+    localStorage.setItem("petcalendar.me", name);
+  }
+  return name;
+}
 function toggleDone(id, ds, checked) {
   if (!configured) return;
-  updateDoc(doc(eventsCol, id), { done: checked ? arrayUnion(ds) : arrayRemove(ds) }).catch(onError);
+  const by = checked ? myName() : "";
+  updateDoc(doc(eventsCol, id), {
+    done: checked ? arrayUnion(ds) : arrayRemove(ds),
+    ["doneBy." + ds]: by ? by : deleteField()
+  }).catch(onError);
 }
 
 // A "Done" tick box for one day of an event
@@ -649,7 +690,8 @@ function doneToggle(ev, ds) {
   box.type = "checkbox";
   box.checked = isDone(ev, ds);
   box.addEventListener("change", () => toggleDone(ev.id, ds, box.checked));
-  label.append(box, "Done");
+  const by = isDone(ev, ds) && ev.doneBy && ev.doneBy[ds];
+  label.append(box, by ? "Done by " + by : "Done");
   return label;
 }
 
@@ -843,6 +885,7 @@ function render() {
   renderProfile();
   renderPetRow();
   renderWeight();
+  renderSpending();
 }
 
 // 6a. "Coming up": events in the next 7 days that haven't been ticked off.
@@ -864,7 +907,16 @@ function renderUpcoming(shown) {
 
   if (items.length === 0) {
     const li = document.createElement("li");
-    li.textContent = "Nothing in the next " + UPCOMING_DAYS + " days.";
+    li.textContent = "Nothing in the next " + UPCOMING_DAYS + " days. ";
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "owner-only";
+    add.textContent = "Add an event";
+    add.addEventListener("click", () => {
+      document.getElementById("formCard").open = true;
+      document.getElementById("eventForm").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    li.appendChild(add);
     upcomingList.appendChild(li);
     return;
   }
@@ -912,8 +964,9 @@ function remindButton(ev) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "remind";
-  b.textContent = "📅 Remind me";
-  b.title = "Save to your calendar with a reminder at 9am the day before";
+  b.textContent = "📅";
+  b.title = "Add to my phone or computer calendar, with a reminder at 9am the day before";
+  b.setAttribute("aria-label", "Add " + ev.pet + "'s " + TYPES[ev.type].label.toLowerCase() + " to my calendar");
   b.addEventListener("click", () => downloadCalendarFile(ev));
   return b;
 }
@@ -1217,6 +1270,63 @@ document.getElementById("weightForm").addEventListener("submit", e => {
   const weights = (profileOf(name).weights || []).filter(w => w.date !== date).concat([{ date: date, kg: kg }]);
   setDoc(doc(petsCol, petId(name)), { name: profileOf(name).name || name, weights: weights }, { merge: true }).catch(onError);
   document.getElementById("weightKg").value = "";
+});
+
+// Spending, saved on the pet as a list of { id, date, amount, cat, note }
+const SPEND_CATS = ["Food", "Vet", "Medication", "Grooming", "Supplies", "Insurance", "Other"];
+const spendCat = document.getElementById("spendCat");
+SPEND_CATS.forEach(c => spendCat.appendChild(new Option(c, c)));
+document.getElementById("spendDate").value = todayString();
+const money = n => "S$" + n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function renderSpending() {
+  const name = viewPet.value;
+  const card = document.getElementById("spendCard");
+  card.hidden = name === "all" || !name;
+  if (card.hidden) return;
+  const list = (profileOf(name).expenses || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const today = todayString();
+  const sum = prefix => list.filter(x => x.date.startsWith(prefix)).reduce((t, x) => t + x.amount, 0);
+  document.getElementById("spendTitle").textContent = "Spending on " + name;
+  document.getElementById("spendMonth").textContent = money(sum(today.slice(0, 7))) + " this month";
+  document.getElementById("spendYear").textContent = list.length
+    ? money(sum(today.slice(0, 4))) + " so far in " + today.slice(0, 4) + "."
+    : "Nothing logged yet. Add vet bills, food and supplies to see where the money goes.";
+  const ul = document.getElementById("spendList");
+  ul.innerHTML = "";
+  list.slice(0, 5).forEach(x => {
+    const li = document.createElement("li");
+    const text = document.createElement("span");
+    text.className = "text";
+    text.textContent = niceDate(x.date) + " · " + x.cat + (x.note ? " · " + x.note : "");
+    const amt = document.createElement("strong");
+    amt.textContent = money(x.amount);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.setAttribute("aria-label", "Delete " + money(x.amount) + " " + x.cat.toLowerCase() + " on " + niceDate(x.date));
+    del.addEventListener("click", () => {
+      if (!confirm("Delete " + money(x.amount) + " for " + x.cat.toLowerCase() + " on " + niceDate(x.date, true) + "?")) return;
+      saveExpenses(name, (profileOf(name).expenses || []).filter(y => y.id !== x.id));
+    });
+    li.append(text, amt, del);
+    ul.appendChild(li);
+  });
+}
+function saveExpenses(name, expenses) {
+  setDoc(doc(petsCol, petId(name)), { name: profileOf(name).name || name, expenses: expenses }, { merge: true }).catch(onError);
+}
+document.getElementById("spendForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = viewPet.value;
+  const amount = Math.round(Number(document.getElementById("spendAmount").value) * 100) / 100;
+  const date = document.getElementById("spendDate").value;
+  if (!configured || name === "all" || !(amount > 0) || !date) return;
+  const entry = { id: Date.now().toString(36), date: date, amount: amount, cat: spendCat.value,
+                  note: document.getElementById("spendNote").value.trim() };
+  saveExpenses(name, (profileOf(name).expenses || []).concat([entry]));
+  document.getElementById("spendAmount").value = "";
+  document.getElementById("spendNote").value = "";
 });
 
 // "3 years, 2 months" since the pet's earliest birthday or adoption day event, or "" if none

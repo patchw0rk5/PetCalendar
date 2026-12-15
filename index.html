@@ -842,7 +842,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 
     <details class="help"><summary>Events</summary><ul>
       <li>Seven event types, each with its own colour and icon: 🏠 Adoption day, 🎂 Birthday, 🍽️ Feeding, 🛁 Grooming, 💊 Medication, 💉 Vaccination, 🩺 Vet visit.</li>
-      <li>Add a short note to any event, like "Dr Tan, 3pm".</li>
+      <li>Add a short note to any event, like "Dr Tan, 3pm".</li><li>The event types offered depend on the pet type: fish, reptiles and frogs don't get grooming or vaccinations, and invertebrates like isopods and snails only get feeding, birthdays and adoption days. Pets typed under Others get every type.</li>
       <li>Tap <strong>+ Add</strong> at the bottom right to add an event. On Calendar it starts on the day you tapped.</li>
       <li>On <strong>Calendar</strong>, tap a day to see its events, then tap <strong>⋯</strong> on one to edit or delete it. Deleting a repeating event removes every repeat. To skip just one day, tick <strong>Done</strong> instead.</li>
     </ul></details>
@@ -862,7 +862,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     </ul></details>
 
     <details class="help"><summary>Health</summary><ul>
-      <li>Under <strong>Info</strong> then <strong>Health</strong>, do a 10-second daily check of eating, poops and energy. Anything unusual shows an amber or red flag, and it stays at the top of Calendar until a normal check.</li>
+      <li>Under <strong>Info</strong> then <strong>Health</strong>, do a 10-second daily check of eating, poops and energy. Anything unusual shows an amber or red flag, and it stays at the top of Calendar until a normal check.</li><li>Reptiles, frogs, fish and invertebrates often skip meals, so a day with no food or poops isn't flagged for them. Instead, Calendar shows a note if no meal has been logged for longer than usual (4 days for fish, 7 for invertebrates, 10 for reptiles and frogs). Ticking a Feeding event counts as a meal.</li>
       <li>Record vet visits with photos of the invoice or lab results. A visit's cost goes into Spending. On a vet visit event, tap <strong>⋯</strong> then <strong>Record this visit</strong>.</li>
       <li>Medication with an end date shows "Dose 4 of 10", and a reminder to check supplies near the end.</li>
       <li><strong>Emergency card</strong>, on a pet's Info tab, shows the vet (tap the number to call), allergies, today's medication, microchip and the last health check on one screen.</li>
@@ -1217,7 +1217,27 @@ const otherSpeciesLabel = document.getElementById("otherSpeciesLabel");
 const otherSpeciesInput = document.getElementById("otherSpecies");
 
 // Usual pets, in alphabetical order. "Others" lets people type their own.
-const SPECIES = ["Bird", "Cat", "Dog", "Fish", "Guinea pig", "Hamster", "Lizard", "Rabbit", "Snake", "Tortoise"];
+const SPECIES = ["Bird", "Cat", "Chinchilla", "Dog", "Fish", "Frog", "Gerbil", "Guinea pig", "Hamster", "Invertebrate",
+                 "Lizard", "Mouse", "Rabbit", "Snake", "Tortoise", "Turtle"];
+// What makes sense for each kind of pet, matched on words in the pet type ("Holland Lop rabbit", "isopods").
+// hide: event types that don't apply. slowEater: days without a meal before it's worth a look; for these pets
+// a day with no food or poops is normal, so the daily check doesn't flag it. Unknown types get everything.
+const CARE = [
+  { words: "dog|puppy|cat|kitten", hide: [], microchip: true, weight: true },
+  { words: "rabbit|bunny", hide: [], microchip: true, weight: true },
+  { words: "guinea pig|chinchilla|hamster|gerbil|mouse|mice|rat|degu", hide: ["vaccination"], weight: true },
+  { words: "bird|budgie|parrot|cockatiel|lovebird|canary|finch|conure", hide: ["vaccination"], weight: true },
+  { words: "fish|betta|goldfish|guppy|koi|arowana|tetra", hide: ["grooming", "vaccination"], slowEater: 4 },
+  { words: "turtle|terrapin|tortoise|frog|toad|lizard|gecko|cicak|snake|python|reptile|amphibian|iguana",
+    hide: ["grooming", "vaccination"], weight: true, slowEater: 10 },
+  { words: "invertebrate|isopod|crustacean|snail|shrimp|crab|insect|beetle|millipede|mantis|spider|tarantula|scorpion|ant",
+    hide: ["grooming", "vaccination", "vet", "medication"], slowEater: 7 }
+];
+const CARE_ANY = { hide: [], microchip: true, weight: true };
+function careOf(species) {
+  const sp = String(species || "").toLowerCase();
+  return CARE.find(c => new RegExp("\\b(" + c.words + ")").test(sp)) || CARE_ANY;
+}
 const OTHER_SPECIES = "__other__";
 
 const NEW_PET = "__new__";
@@ -1424,8 +1444,22 @@ function updateNewPetField() {
     speciesSelect.value = "";
     otherSpeciesInput.value = "";
   }
+  updateTypeOptions();
 }
 
+// Only offer event types that make sense for this pet; an event being edited keeps its own type
+function updateTypeOptions() {
+  const sp = petSelect.value === NEW_PET || speciesOf(petSelect.value) === ""
+    ? (speciesSelect.value === OTHER_SPECIES ? otherSpeciesInput.value : speciesSelect.value)
+    : speciesOf(petSelect.value);
+  const hide = careOf(sp).hide;
+  const keep = editingId ? (events.find(e => e.id === editingId) || {}).type : null;
+  const current = typeSelect.value;
+  typeSelect.innerHTML = "";
+  TYPE_KEYS.filter(k => !hide.includes(k) || k === keep).forEach(k => typeSelect.appendChild(new Option(TYPES[k].icon + " " + TYPES[k].label, k)));
+  typeSelect.value = [...typeSelect.options].some(o => o.value === current) ? current : typeSelect.options[0].value;
+  updateRepeatFields();
+}
 petSelect.addEventListener("change", () => {
   updateNewPetField();
   if (petSelect.value === NEW_PET) newPetInput.focus();
@@ -1434,6 +1468,7 @@ viewPet.addEventListener("change", render);
 const showDone = document.getElementById("showDone");
 showDone.addEventListener("change", render);
 speciesSelect.addEventListener("change", updateNewPetField);
+otherSpeciesInput.addEventListener("input", () => updateTypeOptions());
 
 // Repeat options: hidden for birthdays and adoption days (they repeat yearly on their own),
 // and the "until" date only appears once a repeat is chosen.
@@ -2044,7 +2079,7 @@ const showKg = kg => inLb() ? Math.round(kg * 2.20462 * 100) / 100 + " lb" : kg 
 const weightCard = document.getElementById("weightCard");
 function renderWeight() {
   const name = viewPet.value;
-  weightCard.hidden = name === "all" || !name;
+  weightCard.hidden = name === "all" || !name || (!careOf(speciesOf(name)).weight && !(profileOf(name).weights || []).length);
   if (weightCard.hidden) return;
   const list = (profileOf(name).weights || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   document.getElementById("weightTitle").textContent = "Weight";
@@ -2254,7 +2289,9 @@ function renderMomentPrompts() {
     strong.textContent = n + ": " + FLAG_TEXT[f][0].toLowerCase();
     const more = document.createElement("span");
     more.className = "more-txt";
-    more.textContent = " · eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() + ", energy " + h.energy.toLowerCase();
+    const gap = mealGap(n);
+    more.textContent = gap ? " · no meal logged for " + gap + " days" :
+      " · eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() + ", energy " + h.energy.toLowerCase();
     t.append(strong, more);
     line.append(dot, t);
     line.addEventListener("click", () => { viewPet.value = n; location.hash = "info/health"; render(); });
@@ -2309,6 +2346,8 @@ function healthFlag(h, species) {
   const fastGut = FAST_GUT.some(x => (species || "").toLowerCase().includes(x));
   if (h.energy === "Very low") return "red";
   if (fastGut && (h.eating === "None" || h.poop === "None")) return "red";
+  // Reptiles, fish and invertebrates often go days without food or poops: only the other answers count
+  if (careOf(species).slowEater) return [h.eating, h.poop].every(v => v === "Normal" || v === "None") && h.energy === "Normal" ? "green" : "amber";
   if (h.eating !== "Normal" || h.poop !== "Normal" || h.energy !== "Normal") return "amber";
   return "green";
 }
@@ -2318,7 +2357,21 @@ const FLAG_TEXT = {
   green: ["All normal", "Nothing to watch today."]
 };
 // "red" or "amber" if the latest check, from today or yesterday, wasn't normal; otherwise null
+// For slow eaters: whole days since the last meal (a normal or small meal in a check, or a ticked Feeding),
+// once that's longer than usual for this kind of pet; otherwise 0
+function mealGap(name) {
+  const limit = careOf(speciesOf(name)).slowEater;
+  if (!limit) return 0;
+  const lc = name.toLowerCase();
+  const meals = (profileOf(name).health || []).filter(h => h.eating !== "None").map(h => h.date)
+    .concat(...events.filter(e => e.type === "feeding" && e.pet.toLowerCase() === lc).map(e => e.done || []));
+  if (!meals.length) return 0;
+  const last = meals.sort().pop();
+  const days = Math.round((new Date(todayString()) - new Date(last)) / 864e5);
+  return days > limit ? days : 0;
+}
 function recentFlag(name) {
+  if (mealGap(name)) return "amber";
   const h = latestHealth(name);
   const y = new Date(); y.setDate(y.getDate() - 1);
   if (!h || h.date < dateString(y.getFullYear(), y.getMonth(), y.getDate())) return null;
@@ -2340,6 +2393,18 @@ function renderHealth() {
   const list = (profileOf(name).health || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const status = document.getElementById("healthStatus");
   status.innerHTML = "";
+  const gap = mealGap(name);
+  if (gap) {
+    const g = document.createElement("div");
+    g.className = "alert-line";
+    g.setAttribute("role", "status");
+    const d = document.createElement("span"); d.className = "fdot amber";
+    const t = document.createElement("strong"); t.textContent = "No meal logged for " + gap + " days";
+    const m = document.createElement("span"); m.className = "more-txt"; m.textContent = " · tick Feeding or note a meal in the check";
+    const w = document.createElement("span"); w.append(t, m);
+    g.append(d, w);
+    status.appendChild(g);
+  }
   const last = list[0];
   if (last) {
     const f = healthFlag(last, species);
@@ -2529,7 +2594,7 @@ document.getElementById("openEmergency").addEventListener("click", () => {
     ["Vet", p.vet || "Not added yet"],
     ["Allergies", p.allergies || "None recorded"],
     ["Medication today", meds.join("\n") || "None"],
-    ["Microchip", p.microchip || "Not added yet"],
+    ["Microchip", p.microchip || (careOf(p.species).microchip ? "Not added yet" : "")],
     ["Last health check", last ? FLAG_TEXT[healthFlag(last, p.species)][0] + ", " + niceDate(last.date, true) +
       (last.note ? ". " + last.note : "") : "None yet"],
     ["Behaviour", p.behaviour]
@@ -2654,6 +2719,7 @@ editProfileBtn.addEventListener("click", () => {
   if (name === "all") return;
   const p = profileOf(name);
   PROFILE_FIELDS.forEach(f => { document.getElementById("profile-" + f.key).value = p[f.key] || ""; });
+  document.getElementById("profile-microchip").parentElement.hidden = !careOf(p.species).microchip && !p.microchip;
   photoDraft = p.photo || "";
   showPhotoDraft();
   profileEditingFor = name;
@@ -2700,11 +2766,8 @@ function deleteEvent(id) {
 
 // 7. Set up the form and legend.
 const legend = document.getElementById("legend");
-Object.keys(TYPES).sort((a, b) => TYPES[a].label.localeCompare(TYPES[b].label)).forEach(key => {
-  const option = document.createElement("option");
-  option.value = key;
-  option.textContent = TYPES[key].icon + " " + TYPES[key].label;
-  typeSelect.appendChild(option);
+const TYPE_KEYS = Object.keys(TYPES).sort((a, b) => TYPES[a].label.localeCompare(TYPES[b].label));
+TYPE_KEYS.forEach(key => {
 
   const item = document.createElement("span");
   const swatch = document.createElement("span");
@@ -2769,6 +2832,7 @@ function startEdit(id) {
   editingId = id;
   pendingPet = ev.pet;
   fillPetLists();
+  updateTypeOptions();
   typeSelect.value = ev.type;
   dateInput.value = ev.date;
   repeatSelect.value = ev.repeat || "none";

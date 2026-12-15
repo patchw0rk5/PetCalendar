@@ -20,13 +20,13 @@ Touch targets are at least 44 × 44 px, even when the visible shape is smaller (
 
 | Role | Light | Dark | Contrast (checked) |
 |---|---|---|---|
-| Background | `#eef3ec` sage | `#141a16` | |
-| Surface (cards, sheets) | `#ffffff` | `#1d2520` | |
-| Text | `#1f2a24` | `#e6ede8` | 14.8:1 / 13.2:1 |
-| Secondary text | `#5c6b62` | `#9fb0a5` | 5.6:1 on white, 5.0:1 on sage / 6.9:1 |
-| Accent (the one interactive colour) | `#2e6b4f` | `#5fb38a` | 6.3:1 on white / 6.2:1 |
-| On accent (text on green buttons) | `#ffffff` | `#0f1a14` | 6.3:1 / 7.1:1 |
-| Warning | `#a87a00` | same | 3.9:1 on white, 3.4:1 on sage (graphics need 3:1) |
+| Background | `#edf2f8` mist | `#121821` | |
+| Surface (cards, sheets) | `#ffffff` | `#1b2330` | |
+| Text | `#1b2633` | `#e6ecf4` | 15.3:1 / 13.9:1 |
+| Secondary text | `#586577` | `#9dabbd` | 5.9:1 on white, 5.3:1 on mist / 6.8:1 |
+| Accent (the one interactive colour) | `#2459a3` blue | `#7fb0f0` | 6.9:1 on white / 7.0:1 |
+| On accent (text on blue buttons) | `#ffffff` | `#0d1622` | 6.9:1 / 8.1:1 |
+| Warning | `#a87a00` | same | 3.9:1 on white, 3.4:1 on mist (graphics need 3:1) |
 | Danger | `#d64534` (dot), `--danger-text` `#b3261e` | `--danger-text` `#ff8a80` | 6.5:1 text |
 | Highlight | `#f2b84b` marigold | same | Decorative only, never text or a lone status signal (2.1:1) |
 

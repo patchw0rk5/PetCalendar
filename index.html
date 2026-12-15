@@ -3,34 +3,34 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#eef3ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141a16" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edf2f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121821" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Pet Calendar">
+<meta name="apple-mobile-web-app-title" content="Pawfully Prepared">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Pet Calendar</title>
+<title>Pawfully Prepared</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #eef3ec;       /* sage paper */
+    --bg: #edf2f8;       /* cool paper */
     --card: #ffffff;
-    --text: #1f2a24;     /* ink */
-    --muted: #5c6b62;
-    --border: #d6e0d3;
-    --accent: #2e6b4f;   /* deep leaf green */
+    --text: #1b2633;     /* navy ink */
+    --muted: #586577;
+    --border: #d3dce8;
+    --accent: #2459a3;   /* deep blue */
     --sun: #f2b84b;      /* marigold, for today and the chosen pet */
     --field: #ffffff;
     --note-bg: #fff4e5;
     --note-line: #f0c78a;
     --today-bg: #fff8e8;
-    --bar: rgba(238, 243, 236, 0.92);
+    --bar: rgba(237, 242, 248, 0.92);
     /* Design tokens: see DESIGN.md */
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
     --r-s: 8px; --r-m: 12px; --r-l: 16px; --r-pill: 999px;
@@ -41,19 +41,19 @@
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141a16;
-      --card: #1d2520;
-      --text: #e6ede8;
-      --muted: #9fb0a5;
-      --border: #2f3a33;
-      --accent: #5fb38a;
-      --field: #232c26;
+      --bg: #121821;
+      --card: #1b2330;
+      --text: #e6ecf4;
+      --muted: #9dabbd;
+      --border: #2c3747;
+      --accent: #7fb0f0;
+      --field: #222b39;
       --note-bg: #3a2f1a;
       --note-line: #6b5426;
       --today-bg: #3a3220;
-      --bar: rgba(20, 26, 22, 0.92);
+      --bar: rgba(18, 24, 33, 0.92);
     }
-    :root { --danger-text: #ff8a80; --on-accent: #0f1a14; }
+    :root { --danger-text: #ff8a80; --on-accent: #0d1622; }
   }
   * { box-sizing: border-box; }
   body {
@@ -416,11 +416,14 @@
   .card-head .primary.quiet { background: none; color: var(--accent); border: none; font-weight: 600; padding: 6px 4px; }
 
   /* Calm UI: title bar with settings, Today checklist, quiet alerts, overflow menu */
-  .pet-chip { margin-left: auto; max-width: 150px; min-height: 36px !important; border: none; border-radius: 999px;
+  .pet-chip { margin-left: auto; max-width: 150px; min-width: 0; flex: 0 1 auto; min-height: 36px !important; border: none; border-radius: 999px;
               background: var(--card); padding: 0 12px; font-size: 0.9rem; font-weight: 600; color: var(--text); }
   body[data-tab="calendar"] #petRow, body:not([data-tab="calendar"]) .pet-chip { display: none; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .topbar h1 { margin: var(--s2) 0 var(--s3); font-size: var(--t-title); line-height: 1.2; }
+  #goHome { margin-left: -10px; flex: none; }
+  #openSettings { flex: none; margin-right: -10px; }
+  body[data-tab="home"] #goHome { display: none; }
+  .topbar h1 { margin: var(--s2) auto var(--s3) 0; font-size: var(--t-title); line-height: 1.2; }
   .icon-btn { position: relative; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
               border: none; border-radius: 50%; background: transparent; color: var(--muted); }
   .icon-btn svg { width: 24px; height: 24px; }
@@ -506,11 +509,11 @@
 </style>
 </head>
 <body>
-<div id="loader" role="status" aria-label="Loading your calendar"><div><div class="paws" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg></div><p>Pet Calendar</p></div></div>
+<div id="loader" role="status" aria-label="Loading your calendar"><div><div class="paws" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg></div><p>Pawfully Prepared</p></div></div>
 <section class="gate" id="signInPage" hidden aria-labelledby="signInTitle">
   <div class="gate-inner">
     <div class="gate-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg></div>
-    <h1 id="signInTitle">Pet Calendar</h1>
+    <h1 id="signInTitle">Pawfully Prepared</h1>
     <form id="signInForm" class="gate-form" novalidate>
       <label>Email <input type="email" id="signInEmail" autocomplete="username" inputmode="email" placeholder="you@example.com"></label>
       <label>Password <input type="password" id="signInPassword" autocomplete="current-password"></label>
@@ -531,6 +534,7 @@
 
 <main>
   <div class="topbar">
+    <button type="button" class="icon-btn sitter-hide" id="goHome" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6h-6v6H4z"/></svg></button>
     <h1 id="pageTitle">Today</h1>
     <select id="viewPet" class="pet-chip sitter-hide" aria-label="Show events for"></select>
     <button type="button" class="icon-btn sitter-hide" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="fdot amber" id="settingsDot" hidden></span></button>
@@ -750,12 +754,12 @@
     <h2 id="settingsTitle">Settings and help</h2>
     <button class="primary" type="button" id="closeSettings">Done</button>
   </div>
-  <p class="status lab owner-only">🧪 Lab copy. Changes here don't touch the real Pet Calendar.</p>
+  <p class="status lab owner-only">🧪 Lab copy. Changes here don't touch the real app.</p>
   <div class="status account-bar" id="accountBar" hidden>
     <span id="accountText"></span>
     <button type="button" id="signIn" hidden>Sign in with Google</button>
   </div>
-  <button type="button" id="leaveApp" class="link">Sign out of Pet Calendar</button>
+  <button type="button" id="leaveApp" class="link">Sign out of Pawfully Prepared</button>
   <div class="about owner-only">
     <h3>Calendar</h3>
     <label style="flex-direction:row; align-items:center; gap:8px; font-size:0.9rem; color:var(--text)">Done events on the calendar
@@ -1666,7 +1670,7 @@ function downloadCalendarFile(ev) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Pet Calendar//EN",
+    "PRODID:-//Pawfully Prepared//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
@@ -2691,6 +2695,7 @@ document.getElementById("firstRunAdd").addEventListener("click", openSheet);
 
 // Settings and help sheet, opened from the gear in the title bar
 const settingsSheet = document.getElementById("settingsSheet");
+document.getElementById("goHome").addEventListener("click", () => { location.hash = "home"; });
 document.getElementById("openSettings").addEventListener("click", () => settingsSheet.showModal());
 document.getElementById("closeSettings").addEventListener("click", () => settingsSheet.close());
 settingsSheet.addEventListener("click", e => { if (e.target === settingsSheet) settingsSheet.close(); });
@@ -2781,7 +2786,7 @@ document.getElementById("ownerForm").addEventListener("submit", e => {
 });
 
 // 8. Tabs. The address ends in #calendar, #info, #info/health, #moments or #finances, so Back and home-screen links work.
-const TAB_TITLES = { home: "Pet Calendar", calendar: "Calendar", info: "Info", moments: "Moments", finances: "Finances" };
+const TAB_TITLES = { home: "Pawfully Prepared", calendar: "Calendar", info: "Info", moments: "Moments", finances: "Finances" };
 // Addresses from before the tabs were reorganised still land in the right place
 const OLD_TABS = { today: "calendar", pets: "info", "pets/info": "info", "pets/health": "info/health", "pets/moments": "moments", "pets/money": "finances" };
 const FAB_LABELS = { moments: "Add moment", finances: "Add spending" };

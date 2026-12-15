@@ -17,164 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
-<style>
-  /* Tokens match the app's DESIGN.md */
-  :root {
-    --bg: #edf2f8; --card: #ffffff; --text: #1b2633; --muted: #586577;
-    --accent: #2459a3; --on-accent: #ffffff; --line: #d5dde8;
-    --danger: #d64534; --warn: #a87a00; --highlight: #f2b84b;
-    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 80px;
-    --r-s: 8px; --r-m: 12px; --r-l: 16px; --r-xl: 28px; --r-pill: 999px;
-    --m-fast: 150ms; --ease: cubic-bezier(0.2, 0, 0, 1);
-    --max: 1120px;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #121821; --card: #1b2330; --text: #e6ecf4; --muted: #9dabbd;
-      --accent: #7fb0f0; --on-accent: #0d1622; --line: #2c3746; --danger: #ff8a80;
-    }
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 400 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  h1, h2, h3, .brand { font-family: "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.015em; line-height: 1.15; margin: 0; }
-  h1 { font-size: clamp(2.25rem, 5.5vw, 3.75rem); font-weight: 700; }
-  h2 { font-size: clamp(1.75rem, 3.6vw, 2.5rem); font-weight: 700; }
-  h3 { font-size: 1.125rem; font-weight: 700; }
-  p { margin: 0; }
-  a { color: var(--accent); }
-  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--s5); }
-  .muted { color: var(--muted); }
-  .lead { font-size: clamp(1.0625rem, 1.6vw, 1.25rem); color: var(--muted); max-width: 34em; }
-  .skip { position: absolute; left: -9999px; }
-  .skip:focus { left: var(--s4); top: var(--s4); background: var(--card); padding: var(--s2) var(--s4); border-radius: var(--r-s); z-index: 10; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: var(--r-s); }
-
-  /* Header */
-  header.top { padding: var(--s4) 0; }
-  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
-  .brand { display: flex; min-height: 44px; align-items: center; gap: var(--s2); font-size: 1.25rem; font-weight: 700; color: var(--text); text-decoration: none; }
-  .brand img { width: 36px; height: 36px; border-radius: 10px; }
-  nav.links { display: flex; gap: var(--s5); align-items: center; }
-  nav.links a:not(.btn) { color: var(--text); text-decoration: none; font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; }
-  nav.links a:not(.btn):hover { color: var(--accent); }
-  @media (max-width: 720px) { nav.links a:not(.btn) { display: none; } }
-  @media (max-width: 400px) { .brand { font-size: 1.0625rem; } .btn.small { padding: 0 var(--s3); } }
-
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
-    min-height: 48px; padding: 0 var(--s5); border-radius: var(--r-pill);
-    background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none;
-    transition: transform var(--m-fast) var(--ease), opacity var(--m-fast) var(--ease);
-  }
-  .btn:hover { opacity: 0.92; }
-  .btn:active { transform: scale(0.98); }
-  .btn.small { white-space: nowrap; min-height: 44px; padding: 0 var(--s4); font-size: 0.9375rem; }
-  .btn.ghost { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
-
-  section { padding: var(--s8) 0; }
-
-  /* Hero */
-  .hero { padding-top: var(--s6); padding-bottom: var(--s7); }
-  .hero .wrap { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: var(--s7); align-items: center; }
-  .hero h1 { margin-bottom: var(--s5); }
-  .hero .lead { margin-bottom: var(--s6); }
-  .cta-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
-  .note { font-size: 0.875rem; color: var(--muted); margin-top: var(--s4); }
-  .hero-shots { position: relative; display: flex; justify-content: center; min-height: 520px; }
-  .hero-shots .phone:nth-child(1) { transform: rotate(-4deg) translateX(18%); z-index: 1; }
-  .hero-shots .phone:nth-child(2) { transform: rotate(4deg) translate(-18%, 40px); }
-  @media (max-width: 860px) {
-    .hero .wrap { grid-template-columns: 1fr; gap: var(--s6); }
-    .hero-shots { min-height: 0; }
-    .hero-shots .phone { width: min(52%, 300px); }
-  }
-
-  .phone {
-    width: 260px; max-width: 100%; aspect-ratio: 390 / 780; overflow: hidden;
-    border-radius: var(--r-xl); background: var(--card);
-    border: 8px solid #1b2633;
-    box-shadow: 0 24px 48px -16px rgba(27, 38, 51, 0.28);
-  }
-  @media (prefers-color-scheme: dark) { .phone { border-color: #2c3746; box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.6); } }
-  .phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-
-  /* Rabbit / health section */
-  .split { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: var(--s7); align-items: center; }
-  .split.flip { grid-template-columns: 1.1fr 0.9fr; }
-  .split .phone { margin: 0 auto; }
-  @media (max-width: 860px) { .split, .split.flip { grid-template-columns: 1fr; } .split .phone { order: 2; } }
-  .eyebrow { font-size: 0.875rem; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: var(--s3); }
-  .split h2 { margin-bottom: var(--s4); }
-  .flags { list-style: none; padding: 0; margin: var(--s5) 0 0; display: grid; gap: var(--s3); }
-  .flags li { display: flex; gap: var(--s3); align-items: flex-start; background: var(--card); border-radius: var(--r-l); padding: var(--s4); }
-  .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; margin-top: 6px; }
-  .dot.red { background: var(--danger); } .dot.amber { background: var(--warn); } .dot.green { background: #2f8f5b; }
-  .flags strong { display: block; }
-  .flags span { color: var(--muted); font-size: 0.9375rem; }
-  .story { margin-top: var(--s5); padding-left: var(--s4); border-left: 3px solid var(--highlight); color: var(--muted); }
-
-  /* Features */
-  .band { background: var(--card); }
-  .section-head { max-width: 40em; margin-bottom: var(--s7); }
-  .section-head h2 { margin-bottom: var(--s3); }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s5); }
-  @media (max-width: 860px) { .grid { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
-  .feature { padding: var(--s5); border-radius: var(--r-l); background: var(--bg); }
-  .feature svg { width: 28px; height: 28px; color: var(--accent); margin-bottom: var(--s3); }
-  .feature h3 { margin-bottom: var(--s2); }
-  .feature p { color: var(--muted); }
-
-  .gallery { display: flex; gap: var(--s5); justify-content: center; flex-wrap: wrap; margin-top: var(--s7); }
-  .gallery figure { margin: 0; text-align: center; }
-  .gallery figcaption { margin-top: var(--s3); font-size: 0.875rem; color: var(--muted); }
-  .gallery .phone { width: 220px; }
-
-  /* Any pet */
-  .pets { text-align: center; }
-  .pets svg { width: min(560px, 100%); height: auto; margin: var(--s6) auto 0; display: block; --card: var(--bg); }
-  .pets .lead { margin: var(--s3) auto 0; }
-
-  /* Pricing */
-  .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 380px)); gap: var(--s5); justify-content: center; }
-  @media (max-width: 720px) { .plans { grid-template-columns: 1fr; } }
-  .plan { background: var(--bg); border-radius: var(--r-l); padding: var(--s6); display: flex; flex-direction: column; }
-  .plan.plus { box-shadow: inset 0 0 0 2px var(--accent); }
-  .plan h3 { font-size: 1.375rem; }
-  .price { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 2.25rem; font-weight: 700; margin: var(--s3) 0 var(--s1); }
-  .price small { font-size: 1rem; font-weight: 500; color: var(--muted); }
-  .plan ul { list-style: none; padding: 0; margin: var(--s5) 0 0; display: grid; gap: var(--s3); }
-  .plan li { display: flex; gap: var(--s3); }
-  .plan li::before { content: ""; flex: none; width: 18px; height: 18px; margin-top: 3px; border-radius: 50%;
-    background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / 12px no-repeat; }
-  .pricing-note { text-align: center; margin-top: var(--s5); font-size: 0.875rem; }
-
-  /* FAQ */
-  .faq { max-width: 760px; margin: 0 auto; }
-  .faq h2 { margin-bottom: var(--s6); }
-  details { background: var(--card); border-radius: var(--r-l); margin-bottom: var(--s3); }
-  summary { cursor: pointer; list-style: none; padding: var(--s4) var(--s5); min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); font-weight: 600; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: "+"; font-size: 1.5rem; font-weight: 400; color: var(--accent); }
-  details[open] summary::after { content: "–"; }
-  details p { padding: 0 var(--s5) var(--s5); color: var(--muted); }
-
-  /* Join */
-  .join { text-align: center; }
-  .join .box { background: var(--accent); color: var(--on-accent); border-radius: var(--r-xl); padding: var(--s8) var(--s5); }
-  .join h2 { margin-bottom: var(--s3); }
-  .join p { max-width: 32em; margin: 0 auto var(--s6); opacity: 0.9; }
-  .join .btn { background: var(--on-accent); color: var(--accent); }
-
-  footer { padding: var(--s6) 0 var(--s7); font-size: 0.875rem; color: var(--muted); }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: var(--s4); justify-content: space-between; }
-</style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -379,6 +222,18 @@
     </div>
   </section>
 
+  <section class="strip" aria-labelledby="sitter-strip">
+    <div class="wrap">
+      <div class="box">
+        <div>
+          <h2 id="sitter-strip">Are you a pet sitter?</h2>
+          <p>Get a daily care sheet for every pet you sit, filled in by their owners for free.</p>
+        </div>
+        <a class="btn ghost" href="sitters.html">See the sitter plan</a>
+      </div>
+    </div>
+  </section>
+
   <section id="faq">
     <div class="wrap faq">
       <h2>Questions</h2>
@@ -418,7 +273,7 @@
 
 <footer>
   <div class="wrap">
-    <span>© 2026 Pawfully Prepared · Singapore</span>
+    <span>© 2026 Pawfully Prepared · Singapore · <a href="sitters.html">For pet sitters</a></span>
     <span>Health flags are a guide, not a diagnosis. Always call your vet if you're worried.</span>
   </div>
 </footer>

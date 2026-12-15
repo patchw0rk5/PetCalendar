@@ -189,6 +189,8 @@
   .about details.help summary::after { content: "›"; color: var(--muted); font-size: 1.2rem; transition: transform var(--m-fast) var(--ease); }
   .about details.help[open] summary::after { transform: rotate(90deg); }
   .about details.help ul { margin: 0 0 var(--s3); }
+  .set-rows { display: grid; gap: var(--s2); }
+  .set-rows .set-head { margin-bottom: 0; }
   .set-head { font-size: 0.9rem; margin: var(--s4) 0 var(--s2); }
   .pet-btn.dragging { z-index: 2; transform: scale(1.12); opacity: 0.9; }
   .pet-btn.dragging .face { box-shadow: 0 6px 16px rgba(0,0,0,0.25); }
@@ -233,7 +235,7 @@
                    font-size: 1.1rem; background: var(--card); border: 1px solid var(--border); overflow: hidden; }
   .pet-btn .fdot { position: absolute; top: 0; right: 6px; width: 11px; height: 11px; box-shadow: 0 0 0 2px var(--bg); }
   .pet-btn img { width: 100%; height: 100%; object-fit: cover; }
-  body:not([data-tab="calendar"]):not([data-tab="home"]) .pet-btn.all { display: none; }
+  body[data-all-pets="true"][data-tab="finances"] .fab, body[data-all-pets="true"][data-tab="info"] .fab { display: none; }
   .pet-btn[aria-pressed="true"] { color: var(--text); font-weight: 600; }
   .pet-btn[aria-pressed="true"] .face { border: 2px solid var(--accent); }
   .pet-btn span:last-child { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -280,7 +282,7 @@
   /* Moments: a photo timeline per pet */
   .moment { border-top: 1px solid var(--border); padding: 14px 0; }
   .moment:first-child { border-top: none; padding-top: 4px; }
-  .moment-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .moment-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
   .moment h3 { margin: 0; font-size: 1rem; }
   .moment time { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
   .moment p { margin: 4px 0 0; white-space: pre-wrap; font-size: 0.9rem; }
@@ -426,10 +428,10 @@
   .card-head .primary.quiet { background: none; color: var(--accent); border: none; font-weight: 600; padding: 6px 4px; }
 
   /* Calm UI: title bar with settings, Today checklist, quiet alerts, overflow menu */
-  .pet-chip { margin-left: auto; max-width: 150px; min-width: 0; flex: 0 1 auto; min-height: 36px !important; border: none; border-radius: 999px;
+  .pet-chip { margin-left: auto; max-width: 150px; min-width: 7.5rem; flex: 0 1 auto; min-height: 36px !important; border: none; border-radius: 999px;
               background: var(--card); padding: 0 12px; font-size: 0.9rem; font-weight: 600; color: var(--text); }
   body[data-tab="calendar"] #petRow, body:not([data-tab="calendar"]) .pet-chip { display: none; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
   #goHome { margin-left: -10px; flex: none; }
   #openSettings { flex: none; margin-right: -10px; }
   body[data-tab="home"] #goHome { display: none; }
@@ -530,6 +532,7 @@ function applyTheme(t) {
   });
 }
 applyTheme(localStorage.getItem("petcalendar.theme") || "device");
+document.documentElement.style.fontSize = (localStorage.getItem("petcalendar.size") || "100") + "%";
 </script>
 </head>
 <body>
@@ -622,6 +625,7 @@ applyTheme(localStorage.getItem("petcalendar.theme") || "device");
     <button type="button" data-sub-go="health">Health</button>
   </nav>
 
+  <p class="card hint" id="pickPetHint" data-tab="info" hidden>Choose a pet above to see their profile and health.</p>
   <section class="card" id="profileCard" data-tab="info" data-sub="info">
     <div class="card-head">
       <h2 id="profileTitle">Pet profile</h2>
@@ -681,7 +685,7 @@ applyTheme(localStorage.getItem("petcalendar.theme") || "device");
     <details class="add-more owner-only"><summary>+ Log weight</summary>
     <form class="weight-form" id="weightForm">
       <label>Date <input type="date" id="weightDate" required></label>
-      <label>Weight (kg) <input type="number" id="weightKg" min="0.01" max="200" step="0.01" required placeholder="e.g. 2.15"></label>
+      <label>Weight (<span class="unit-sym">kg</span>) <input type="number" id="weightKg" min="0.01" max="450" step="0.01" required placeholder="e.g. 2.15"></label>
       <button class="primary" type="submit">Add weight</button>
     </form>
     </details>
@@ -712,7 +716,7 @@ applyTheme(localStorage.getItem("petcalendar.theme") || "device");
     <details class="add-more"><summary>+ Add spending</summary>
     <form class="weight-form" id="spendForm">
       <label>Date <input type="date" id="spendDate" required></label>
-      <label>Amount (S$) <input type="number" id="spendAmount" min="0.01" max="100000" step="0.01" required placeholder="e.g. 45.50"></label>
+      <label>Amount (<span class="cur-sym">S$</span>) <input type="number" id="spendAmount" min="0.01" max="100000" step="0.01" required placeholder="e.g. 45.50"></label>
       <label>Type <select id="spendCat"></select></label>
       <label>What for (optional) <input id="spendNote" maxlength="60" placeholder="e.g. Hay, 2 kg"></label>
       <button class="primary" type="submit">Add spending</button>
@@ -789,6 +793,27 @@ applyTheme(localStorage.getItem("petcalendar.theme") || "device");
     <label><input type="radio" name="theme" value="device">Match device</label>
     <label><input type="radio" name="theme" value="light">Light</label>
     <label><input type="radio" name="theme" value="dark">Dark</label>
+  </div>
+  <h3 class="set-head">Text size</h3>
+  <div class="seg" id="sizeSeg" role="radiogroup" aria-label="Text size">
+    <label><input type="radio" name="size" value="100">Default</label>
+    <label><input type="radio" name="size" value="112.5">Large</label>
+    <label><input type="radio" name="size" value="125">Larger</label>
+  </div>
+  <div class="set-rows owner-only">
+    <h3 class="set-head">You</h3>
+    <label>Your first name, shown when you tick a task <input id="meName" maxlength="20" autocomplete="given-name" placeholder="e.g. Char"></label>
+    <h3 class="set-head">Daily reminder</h3>
+    <label>Time <input type="time" id="remindAt" value="08:00"></label>
+    <button type="button" id="remindIcs">Add reminder to my phone calendar</button>
+    <p class="hint">Your phone's calendar reminds you every day at this time to tick off meds and do the health check.</p>
+    <h3 class="set-head">Units</h3>
+    <label>Currency <select id="currencySel">
+      <option value="SGD">Singapore dollar (S$)</option><option value="MYR">Malaysian ringgit (RM)</option>
+      <option value="USD">US dollar (US$)</option><option value="AUD">Australian dollar (A$)</option>
+      <option value="GBP">British pound (£)</option><option value="EUR">Euro (€)</option></select></label>
+    <label>Weight <select id="unitSel"><option value="kg">Kilograms (kg)</option><option value="lb">Pounds (lb)</option></select></label>
+    <label>Week starts on <select id="weekStartSel"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
   </div>
   <div class="about owner-only">
     <h3>Calendar</h3>
@@ -913,7 +938,7 @@ applyTheme(localStorage.getItem("petcalendar.theme") || "device");
     <label class="full">Medicine given (optional)
       <input id="visitMeds" maxlength="120" placeholder="e.g. Metacam 0.3 ml daily for 5 days">
     </label>
-    <label>Cost in S$ (optional) <input type="number" id="visitCost" min="0" max="100000" step="0.01" placeholder="e.g. 120"></label>
+    <label>Cost in <span class="cur-sym">S$</span> (optional) <input type="number" id="visitCost" min="0" max="100000" step="0.01" placeholder="e.g. 120"></label>
     <div class="full">
       <label>Invoice or lab result photos (up to 3)
         <input type="file" id="visitFiles" accept="image/*" multiple>
@@ -1171,6 +1196,11 @@ function daysBetween(a, b) {
 }
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const weekStart = () => Number(localStorage.getItem("petcalendar.weekStart") || 0);
+function renderWeekdays() {
+  document.querySelector(".weekdays").innerHTML = DAY_NAMES.map((_, i) => "<div>" + DAY_NAMES[(i + weekStart()) % 7] + "</div>").join("");
+}
+renderWeekdays();
 
 // How a date is shown on the page, e.g. "Fri, 5 Dec" (or "Fri, 5 Dec 2026" with the year)
 function niceDate(ds, withYear) {
@@ -1418,9 +1448,11 @@ function renderHomePet() {
 function render() {
   if (!sitterPet && pets.length && savedPet === null && viewPet.value) localStorage.setItem("petcalendar.pet", viewPet.value);
   renderHomePet();
+  document.body.dataset.allPets = viewPet.value === "all";
+  document.getElementById("pickPetHint").hidden = viewPet.value !== "all";
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
-  const firstWeekday = new Date(year, month, 1).getDay();
+  const firstWeekday = (new Date(year, month, 1).getDay() - weekStart() + 7) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const today = todayString();
   const shown = events.filter(ev => viewPet.value === "all" || ev.pet.toLowerCase() === viewPet.value.toLowerCase());
@@ -1715,11 +1747,14 @@ function downloadCalendarFile(ev) {
     "END:VCALENDAR"
   );
 
+  saveIcs(lines, (ev.pet + "-" + type.label).replace(/[^A-Za-z0-9-]+/g, "-") + ".ics");
+}
+function saveIcs(lines, filename) {
   const blob = new Blob([lines.map(foldLine).join("\r\n") + "\r\n"], { type: "text/calendar" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = (ev.pet + "-" + type.label).replace(/[^A-Za-z0-9-]+/g, "-") + ".ics";
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1949,7 +1984,9 @@ function savePetOrder() {
   });
 }
 
-// Weight log, saved on the pet as a list of { date, kg }
+// Weight log, saved on the pet as a list of { date, kg }; shown in kg or lb as chosen in Settings
+const inLb = () => localStorage.getItem("petcalendar.unit") === "lb";
+const showKg = kg => inLb() ? Math.round(kg * 2.20462 * 100) / 100 + " lb" : kg + " kg";
 const weightCard = document.getElementById("weightCard");
 function renderWeight() {
   const name = viewPet.value;
@@ -1968,15 +2005,15 @@ function renderWeight() {
     return;
   }
   const last = list[list.length - 1];
-  now.textContent = last.kg + " kg";
+  now.textContent = showKg(last.kg);
   if (list.length > 1) {
     const prev = list[list.length - 2];
     const diff = Math.round((last.kg - prev.kg) * 100) / 100;
-    change.textContent = (diff === 0 ? "No change" : (diff > 0 ? "+" : "−") + Math.abs(diff) + " kg") + " since " + niceDate(prev.date);
+    change.textContent = (diff === 0 ? "No change" : (diff > 0 ? "+" : "−") + showKg(Math.abs(diff))) + " since " + niceDate(prev.date);
     const kgs = list.map(w => w.kg);
     const lo = Math.min(...kgs), hi = Math.max(...kgs), span = (hi - lo) || 1;
     const pts = list.map((w, i) => [10 + i * 280 / (list.length - 1), 105 - (w.kg - lo) / span * 90]);
-    chart.setAttribute("aria-label", "Weight from " + list[0].kg + " kg to " + last.kg + " kg");
+    chart.setAttribute("aria-label", "Weight from " + showKg(list[0].kg) + " to " + showKg(last.kg));
     chart.innerHTML = '<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' +
       pts.map(p => p.join(",")).join(" ") + '"/>' +
       pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="var(--sun)" stroke="var(--accent)" vector-effect="non-scaling-stroke"/>').join("");
@@ -1988,7 +2025,8 @@ document.getElementById("weightDate").value = todayString();
 document.getElementById("weightForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = viewPet.value;
-  const kg = Number(document.getElementById("weightKg").value);
+  const typed = Number(document.getElementById("weightKg").value);
+  const kg = inLb() ? Math.round(typed / 2.20462 * 1000) / 1000 : typed;
   const date = document.getElementById("weightDate").value;
   if (!configured || name === "all" || !(kg > 0) || !date) return;
   // Same day again replaces that day's weight
@@ -2098,12 +2136,12 @@ document.getElementById("momentForm").addEventListener("submit", async e => {
 function renderMoments() {
   const name = viewPet.value;
   const card = document.getElementById("momentsCard");
-  card.hidden = name === "all" || !name;
+  card.hidden = !name;
   if (card.hidden) return;
   document.getElementById("momentsTitle").textContent = "Moments";
   const list = document.getElementById("momentsList");
   list.innerHTML = "";
-  const mine = moments.filter(m => m.pet.toLowerCase() === name.toLowerCase())
+  const mine = moments.filter(m => name === "all" || m.pet.toLowerCase() === name.toLowerCase())
                       .sort((a, b) => b.date.localeCompare(a.date));
   if (!mine.length) {
     const p = document.createElement("p");
@@ -2121,7 +2159,7 @@ function renderMoments() {
     h.textContent = m.title;
     const t = document.createElement("time");
     t.dateTime = m.date;
-    t.textContent = niceDate(m.date, true);
+    t.textContent = (name === "all" ? m.pet + " · " : "") + niceDate(m.date, true);
     head.append(h, t);
     box.appendChild(head);
     if (m.note) {
@@ -2473,33 +2511,39 @@ const SPEND_CATS = ["Food", "Vet", "Medication", "Grooming", "Supplies", "Insura
 const spendCat = document.getElementById("spendCat");
 SPEND_CATS.forEach(c => spendCat.appendChild(new Option(c, c)));
 document.getElementById("spendDate").value = todayString();
-const money = n => "S$" + n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Amounts are saved as plain numbers; the currency is a display choice on this device
+const CUR_SYM = { SGD: "S$", MYR: "RM", USD: "US$", AUD: "A$", GBP: "£", EUR: "€" };
+const money = n => (CUR_SYM[localStorage.getItem("petcalendar.currency")] || "S$") + n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function renderSpending() {
   const name = viewPet.value;
   const card = document.getElementById("spendCard");
-  card.hidden = name === "all" || !name;
+  card.hidden = !name;
   if (card.hidden) return;
-  const list = (profileOf(name).expenses || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const all = name === "all";
+  // With "All pets", add up every pet's spending; each entry remembers its pet
+  const list = (all ? petDocs : [profileOf(name)]).flatMap(p => (p.expenses || []).map(x => Object.assign({ pet: p.name }, x)))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  card.querySelector("details.add-more").hidden = all;
   const today = todayString();
   const sum = prefix => list.filter(x => x.date.startsWith(prefix)).reduce((t, x) => t + x.amount, 0);
   document.getElementById("spendTitle").textContent = "Spending";
   document.getElementById("spendMonth").textContent = money(sum(today.slice(0, 7))) + " this month";
   document.getElementById("spendYear").textContent = list.length
     ? money(sum(today.slice(0, 4))) + " so far in " + today.slice(0, 4) + "."
-    : "Nothing logged yet. Add vet bills, food and supplies to see where the money goes.";
+    : all ? "Nothing logged yet. Choose a pet above to add spending." : "Nothing logged yet. Add vet bills, food and supplies to see where the money goes.";
   const ul = document.getElementById("spendList");
   ul.innerHTML = "";
   list.slice(0, 5).forEach(x => {
     const li = document.createElement("li");
     const text = document.createElement("span");
     text.className = "text";
-    text.textContent = niceDate(x.date) + " · " + x.cat + (x.note ? " · " + x.note : "");
+    text.textContent = (all ? x.pet + " · " : "") + niceDate(x.date) + " · " + x.cat + (x.note ? " · " + x.note : "");
     const amt = document.createElement("strong");
     amt.textContent = money(x.amount);
     const del = moreMenu("More for " + money(x.amount) + " " + x.cat.toLowerCase(), [["Delete…", () => {
       if (!confirm("Delete " + money(x.amount) + " for " + x.cat.toLowerCase() + " on " + niceDate(x.date, true) + "?")) return;
-      saveExpenses(name, (profileOf(name).expenses || []).filter(y => y.id !== x.id));
+      saveExpenses(x.pet, (profileOf(x.pet).expenses || []).filter(y => y.id !== x.id));
     }, true]]);
     li.append(text, amt, del);
     ul.appendChild(li);
@@ -2773,6 +2817,42 @@ document.getElementById("firstRunAdd").addEventListener("click", openSheet);
 // Settings and help sheet, opened from the gear in the title bar
 const settingsSheet = document.getElementById("settingsSheet");
 document.getElementById("goHome").addEventListener("click", () => { location.hash = "home"; });
+// Settings saved on this device
+const sizeNow = localStorage.getItem("petcalendar.size") || "100";
+document.querySelectorAll('#sizeSeg input').forEach(r => {
+  r.checked = r.value === sizeNow;
+  r.addEventListener("change", () => { localStorage.setItem("petcalendar.size", r.value); document.documentElement.style.fontSize = r.value + "%"; });
+});
+const meName = document.getElementById("meName");
+meName.value = localStorage.getItem("petcalendar.me") || "";
+meName.addEventListener("change", () => localStorage.setItem("petcalendar.me", meName.value.trim().slice(0, 20)));
+const remindAt = document.getElementById("remindAt");
+remindAt.value = localStorage.getItem("petcalendar.remindAt") || "08:00";
+remindAt.addEventListener("change", () => localStorage.setItem("petcalendar.remindAt", remindAt.value));
+// A daily event with an alert at the chosen time, so the phone reminds you even when the app is closed
+document.getElementById("remindIcs").addEventListener("click", () => {
+  const [h, m] = (remindAt.value || "08:00").split(":").map(Number);
+  const hhmm = d => String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0") + "00";
+  const t = hhmm(new Date(2000, 0, 1, h, m));
+  const day = icsDate(todayString());
+  saveIcs(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Pawfully Prepared//EN", "BEGIN:VEVENT",
+    "UID:daily-reminder@pawfully", "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+    "DTSTART:" + day + "T" + t, "DURATION:PT10M", "RRULE:FREQ=DAILY",
+    "SUMMARY:" + icsText("🐾 Pet care check: meds and health check"),
+    "URL:" + location.href.split("#")[0],
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + icsText("Tick off today's pet care in Pawfully Prepared"), "TRIGGER:PT0M", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR"], "Pawfully-daily-reminder.ics");
+});
+function applyUnits() {
+  document.querySelectorAll(".cur-sym").forEach(e => { e.textContent = CUR_SYM[localStorage.getItem("petcalendar.currency")] || "S$"; });
+  document.querySelectorAll(".unit-sym").forEach(e => { e.textContent = inLb() ? "lb" : "kg"; });
+}
+[["currencySel", "currency", "SGD"], ["unitSel", "unit", "kg"], ["weekStartSel", "weekStart", "0"]].forEach(([id, key, def]) => {
+  const el = document.getElementById(id);
+  el.value = localStorage.getItem("petcalendar." + key) || def;
+  el.addEventListener("change", () => { localStorage.setItem("petcalendar." + key, el.value); applyUnits(); renderWeekdays(); render(); });
+});
+applyUnits();
 const themeNow = localStorage.getItem("petcalendar.theme") || "device";
 document.querySelectorAll('#themeSeg input').forEach(r => {
   r.checked = r.value === themeNow;
@@ -2889,8 +2969,6 @@ function showTab() {
   document.querySelectorAll(".tabbar [data-go]").forEach(b => {
     if (b.dataset.go === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
-  // Pets shows one pet at a time, so pick the first if "All pets" is chosen
-  if (tab !== "calendar" && tab !== "home" && viewPet.value === "all" && pets.length) { viewPet.value = pets[0]; render(); }
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tabbar [data-go], .tiles [data-go]").forEach(b =>

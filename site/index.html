@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawfully Prepared: your pets' care, health and moments in one place</title>
+<meta name="description" content="Routines, vet visits, meds, health checks, photos and a sitter sheet for every pet, shared with whoever helps. Join the waitlist.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#edf2f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121821" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Pawfully Prepared">
+<meta property="og:description" content="Your pets' care, health and moments in one place. Join the waitlist.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="img/calendar-light.webp">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
+<style>
+  /* Tokens match the app's DESIGN.md */
+  :root {
+    --bg: #edf2f8; --card: #ffffff; --text: #1b2633; --muted: #586577;
+    --accent: #2459a3; --on-accent: #ffffff; --line: #d5dde8;
+    --danger: #d64534; --warn: #a87a00; --highlight: #f2b84b;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 80px;
+    --r-s: 8px; --r-m: 12px; --r-l: 16px; --r-xl: 28px; --r-pill: 999px;
+    --m-fast: 150ms; --ease: cubic-bezier(0.2, 0, 0, 1);
+    --max: 1120px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121821; --card: #1b2330; --text: #e6ecf4; --muted: #9dabbd;
+      --accent: #7fb0f0; --on-accent: #0d1622; --line: #2c3746; --danger: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 400 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .brand { font-family: "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.015em; line-height: 1.15; margin: 0; }
+  h1 { font-size: clamp(2.25rem, 5.5vw, 3.75rem); font-weight: 700; }
+  h2 { font-size: clamp(1.75rem, 3.6vw, 2.5rem); font-weight: 700; }
+  h3 { font-size: 1.125rem; font-weight: 700; }
+  p { margin: 0; }
+  a { color: var(--accent); }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--s5); }
+  .muted { color: var(--muted); }
+  .lead { font-size: clamp(1.0625rem, 1.6vw, 1.25rem); color: var(--muted); max-width: 34em; }
+  .skip { position: absolute; left: -9999px; }
+  .skip:focus { left: var(--s4); top: var(--s4); background: var(--card); padding: var(--s2) var(--s4); border-radius: var(--r-s); z-index: 10; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: var(--r-s); }
+
+  /* Header */
+  header.top { padding: var(--s4) 0; }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+  .brand { display: flex; min-height: 44px; align-items: center; gap: var(--s2); font-size: 1.25rem; font-weight: 700; color: var(--text); text-decoration: none; }
+  .brand img { width: 36px; height: 36px; border-radius: 10px; }
+  nav.links { display: flex; gap: var(--s5); align-items: center; }
+  nav.links a:not(.btn) { color: var(--text); text-decoration: none; font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; }
+  nav.links a:not(.btn):hover { color: var(--accent); }
+  @media (max-width: 720px) { nav.links a:not(.btn) { display: none; } }
+  @media (max-width: 400px) { .brand { font-size: 1.0625rem; } .btn.small { padding: 0 var(--s3); } }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+    min-height: 48px; padding: 0 var(--s5); border-radius: var(--r-pill);
+    background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none;
+    transition: transform var(--m-fast) var(--ease), opacity var(--m-fast) var(--ease);
+  }
+  .btn:hover { opacity: 0.92; }
+  .btn:active { transform: scale(0.98); }
+  .btn.small { white-space: nowrap; min-height: 44px; padding: 0 var(--s4); font-size: 0.9375rem; }
+  .btn.ghost { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+  section { padding: var(--s8) 0; }
+
+  /* Hero */
+  .hero { padding-top: var(--s6); padding-bottom: var(--s7); }
+  .hero .wrap { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: var(--s7); align-items: center; }
+  .hero h1 { margin-bottom: var(--s5); }
+  .hero .lead { margin-bottom: var(--s6); }
+  .cta-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+  .note { font-size: 0.875rem; color: var(--muted); margin-top: var(--s4); }
+  .hero-shots { position: relative; display: flex; justify-content: center; min-height: 520px; }
+  .hero-shots .phone:nth-child(1) { transform: rotate(-4deg) translateX(18%); z-index: 1; }
+  .hero-shots .phone:nth-child(2) { transform: rotate(4deg) translate(-18%, 40px); }
+  @media (max-width: 860px) {
+    .hero .wrap { grid-template-columns: 1fr; gap: var(--s6); }
+    .hero-shots { min-height: 0; }
+    .hero-shots .phone { width: min(52%, 300px); }
+  }
+
+  .phone {
+    width: 260px; max-width: 100%; aspect-ratio: 390 / 780; overflow: hidden;
+    border-radius: var(--r-xl); background: var(--card);
+    border: 8px solid #1b2633;
+    box-shadow: 0 24px 48px -16px rgba(27, 38, 51, 0.28);
+  }
+  @media (prefers-color-scheme: dark) { .phone { border-color: #2c3746; box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.6); } }
+  .phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+  /* Rabbit / health section */
+  .split { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: var(--s7); align-items: center; }
+  .split.flip { grid-template-columns: 1.1fr 0.9fr; }
+  .split .phone { margin: 0 auto; }
+  @media (max-width: 860px) { .split, .split.flip { grid-template-columns: 1fr; } .split .phone { order: 2; } }
+  .eyebrow { font-size: 0.875rem; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: var(--s3); }
+  .split h2 { margin-bottom: var(--s4); }
+  .flags { list-style: none; padding: 0; margin: var(--s5) 0 0; display: grid; gap: var(--s3); }
+  .flags li { display: flex; gap: var(--s3); align-items: flex-start; background: var(--card); border-radius: var(--r-l); padding: var(--s4); }
+  .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; margin-top: 6px; }
+  .dot.red { background: var(--danger); } .dot.amber { background: var(--warn); } .dot.green { background: #2f8f5b; }
+  .flags strong { display: block; }
+  .flags span { color: var(--muted); font-size: 0.9375rem; }
+  .story { margin-top: var(--s5); padding-left: var(--s4); border-left: 3px solid var(--highlight); color: var(--muted); }
+
+  /* Features */
+  .band { background: var(--card); }
+  .section-head { max-width: 40em; margin-bottom: var(--s7); }
+  .section-head h2 { margin-bottom: var(--s3); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s5); }
+  @media (max-width: 860px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  .feature { padding: var(--s5); border-radius: var(--r-l); background: var(--bg); }
+  .feature svg { width: 28px; height: 28px; color: var(--accent); margin-bottom: var(--s3); }
+  .feature h3 { margin-bottom: var(--s2); }
+  .feature p { color: var(--muted); }
+
+  .gallery { display: flex; gap: var(--s5); justify-content: center; flex-wrap: wrap; margin-top: var(--s7); }
+  .gallery figure { margin: 0; text-align: center; }
+  .gallery figcaption { margin-top: var(--s3); font-size: 0.875rem; color: var(--muted); }
+  .gallery .phone { width: 220px; }
+
+  /* Any pet */
+  .pets { text-align: center; }
+  .pets svg { width: min(560px, 100%); height: auto; margin: var(--s6) auto 0; display: block; --card: var(--bg); }
+  .pets .lead { margin: var(--s3) auto 0; }
+
+  /* Pricing */
+  .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 380px)); gap: var(--s5); justify-content: center; }
+  @media (max-width: 720px) { .plans { grid-template-columns: 1fr; } }
+  .plan { background: var(--bg); border-radius: var(--r-l); padding: var(--s6); display: flex; flex-direction: column; }
+  .plan.plus { box-shadow: inset 0 0 0 2px var(--accent); }
+  .plan h3 { font-size: 1.375rem; }
+  .price { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 2.25rem; font-weight: 700; margin: var(--s3) 0 var(--s1); }
+  .price small { font-size: 1rem; font-weight: 500; color: var(--muted); }
+  .plan ul { list-style: none; padding: 0; margin: var(--s5) 0 0; display: grid; gap: var(--s3); }
+  .plan li { display: flex; gap: var(--s3); }
+  .plan li::before { content: ""; flex: none; width: 18px; height: 18px; margin-top: 3px; border-radius: 50%;
+    background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / 12px no-repeat; }
+  .pricing-note { text-align: center; margin-top: var(--s5); font-size: 0.875rem; }
+
+  /* FAQ */
+  .faq { max-width: 760px; margin: 0 auto; }
+  .faq h2 { margin-bottom: var(--s6); }
+  details { background: var(--card); border-radius: var(--r-l); margin-bottom: var(--s3); }
+  summary { cursor: pointer; list-style: none; padding: var(--s4) var(--s5); min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); font-weight: 600; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-size: 1.5rem; font-weight: 400; color: var(--accent); }
+  details[open] summary::after { content: "–"; }
+  details p { padding: 0 var(--s5) var(--s5); color: var(--muted); }
+
+  /* Join */
+  .join { text-align: center; }
+  .join .box { background: var(--accent); color: var(--on-accent); border-radius: var(--r-xl); padding: var(--s8) var(--s5); }
+  .join h2 { margin-bottom: var(--s3); }
+  .join p { max-width: 32em; margin: 0 auto var(--s6); opacity: 0.9; }
+  .join .btn { background: var(--on-accent); color: var(--accent); }
+
+  footer { padding: var(--s6) 0 var(--s7); font-size: 0.875rem; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: var(--s4); justify-content: space-between; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="img/icon-192.png" alt="" width="36" height="36">Pawfully Prepared</a>
+    <nav class="links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn small" href="#join">Join the waitlist</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Everything about your pets, in one place.</h1>
+        <p class="lead">Routines, vet visits, meds, health checks and photos, plus a care sheet your sitter can follow. Shared with everyone who helps look after them.</p>
+        <div class="cta-row">
+          <a class="btn" href="#join">Join the waitlist</a>
+          <a class="btn ghost" href="#features">See what it does</a>
+        </div>
+        <p class="note">Works on any phone, in the browser. No app store needed.</p>
+      </div>
+      <div class="hero-shots" aria-hidden="true">
+        <div class="phone"><picture><source srcset="img/calendar-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/calendar-light.webp" alt="" width="390" height="780"></picture></div>
+        <div class="phone"><picture><source srcset="img/info-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/info-light.webp" alt="" width="390" height="780"></picture></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="health">
+    <div class="wrap split">
+      <div class="phone"><picture><source srcset="img/health-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/health-light.webp" alt="The daily health check in the app: eating, poops and energy, with a 'Keep a close eye' flag" width="390" height="780" loading="lazy"></picture></div>
+      <div>
+        <p class="eyebrow">Daily health check</p>
+        <h2>Know when to call the vet.</h2>
+        <p class="lead">A one-minute check each day: eating, poops and energy. If something's off, the app tells you how worried to be.</p>
+        <ul class="flags">
+          <li><span class="dot red" aria-hidden="true"></span><div><strong>Call your vet today</strong><span>For rabbits, guinea pigs and chinchillas, no eating or no poops can turn serious within hours.</span></div></li>
+          <li><span class="dot amber" aria-hidden="true"></span><div><strong>Keep a close eye</strong><span>Check again in a few hours, and everyone sharing the pet sees the flag too.</span></div></li>
+          <li><span class="dot green" aria-hidden="true"></span><div><strong>All normal</strong><span>Nothing to watch today.</span></div></li>
+        </ul>
+        <p class="story">Built by a family that has fostered more than 60 rabbits with House Rabbit Society Singapore since 2004, so it knows which signs can't wait.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>The things you'd otherwise dig out of old chats.</h2>
+        <p class="lead">Each pet gets one page that holds their quirks, their health and their schedule.</p>
+      </div>
+      <div class="grid">
+        <div class="feature">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+          <h3>Calendar and reminders</h3>
+          <p>Vaccines, vet visits, grooming, meds and birthdays, with repeats and a tick when they're done.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.5 21a6.5 6.5 0 0 1 13 0M16 3.5a4 4 0 0 1 0 7.5M18.5 15a6.5 6.5 0 0 1 3 6"/></svg>
+          <h3>Sitter sheet</h3>
+          <p>Send one link. Your sitter sees feeding, routines, what to watch for and who to call, and can tick things off.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 8.5c0 5.5-8.5 11-8.5 11s-8.5-5.5-8.5-11a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2z"/><path d="M7 12h2.5l1.5-2.5 2 4.5 1.5-2h2.5"/></svg>
+          <h3>Health and vet records</h3>
+          <p>Daily checks, weight over time, vet visit notes and medicine courses ("dose 6 of 11").</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+          <h3>Emergency card</h3>
+          <p>Allergies, meds, microchip number and vet contacts on one screen, ready to show at a clinic.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
+          <h3>Moments</h3>
+          <p>Gotcha days, birthdays and firsts, with photos, so the milestones don't get lost in your camera roll.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 15h3"/></svg>
+          <h3>Spending</h3>
+          <p>Food, vet bills and supplies per pet, so you know what this month and this year really cost.</p>
+        </div>
+      </div>
+      <div class="gallery">
+        <figure>
+          <div class="phone"><picture><source srcset="img/calendar-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/calendar-light.webp" alt="Calendar with today's medication dose and the month's events" width="390" height="780" loading="lazy"></picture></div>
+          <figcaption>Today and the month</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><picture><source srcset="img/info-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/info-light.webp" alt="A rabbit's profile with likes, allergies, favourite foods and behaviour" width="390" height="780" loading="lazy"></picture></div>
+          <figcaption>Profile and emergency card</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><picture><source srcset="img/moments-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/moments-light.webp" alt="A '3 years home' moment with four photos" width="390" height="780" loading="lazy"></picture></div>
+          <figcaption>Moments with photos</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="pets">
+    <div class="wrap">
+      <h2>Made for every kind of pet.</h2>
+      <p class="lead">Dogs and cats, and also rabbits, guinea pigs, hamsters, birds, fish, terrapins and isopods.</p>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 156" fill="var(--card,#fff)" stroke="var(--accent,#2459a3)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="A dog, rabbit, cat, budgie, goldfish, isopod, guinea pig, hamster, chinchilla and terrapin together">
+  <g id="eye" fill="var(--accent,#2459a3)" stroke="none"></g>
+  <!-- dog -->
+  <ellipse cx="74" cy="84" rx="11" ry="22" transform="rotate(18 74 84)"/>
+  <ellipse cx="130" cy="84" rx="11" ry="22" transform="rotate(-18 130 84)"/>
+  <circle cx="102" cy="84" r="27"/>
+  <ellipse cx="102" cy="100" rx="13" ry="10"/>
+  <path d="M97 96h10l-5 5z" fill="var(--accent,#2459a3)"/>
+  <!-- rabbit -->
+  <ellipse cx="167" cy="50" rx="8" ry="27" transform="rotate(-10 167 50)"/>
+  <ellipse cx="195" cy="50" rx="8" ry="27" transform="rotate(10 195 50)"/>
+  <path d="M167 40v18M195 40v18" stroke="#f2b84b" stroke-width="4"/>
+  <circle cx="181" cy="92" r="25"/>
+  <path d="M178 97h6l-3 3zM181 100q-4 4-8 2M181 100q4 4 8 2"/>
+  <!-- cat -->
+  <path d="M240 74l4-26 16 16zM284 74l-4-26-16 16z"/>
+  <circle cx="262" cy="86" r="26"/>
+  <path d="M258 94h8l-4 4z" fill="#f2b84b"/><path d="M262 98v3M238 92l12 2M238 100l12-2M286 92l-12 2M286 100l-12-2"/>
+  <path d="M251 84q3-3 6 0M267 84q3-3 6 0"/>
+  <!-- fish bowl -->
+  <path d="M12 104a26 26 0 1 0 40 0z"/>
+  <path d="M22 126c6-6 14-6 18 0c-4 6-12 6-18 0z" fill="#f2b84b"/><path d="M40 126l7-5v10z" fill="#f2b84b"/>
+  <path d="M18 112c8 2 20 2 28 0" stroke-width="1.6"/>
+  <!-- isopod -->
+  <path d="M62 146c0-20 34-20 34 0z"/><path d="M70 133v13M79 129v17M88 133v13"/><path d="M64 136q-4-7-9-7M64 140q-6-3-10 0"/>
+  <!-- guinea pig -->
+  <path d="M106 146c-2-28 50-30 50 0z"/><path d="M137 124q6-8 10 0" fill="#f2b84b"/><path d="M110 138q8-4 16 0" stroke="#f2b84b" stroke-width="4"/>
+  <circle cx="143" cy="134" r="2" fill="var(--accent,#2459a3)" stroke="none"/><path d="M153 140h2"/>
+  <!-- hamster -->
+  <circle cx="181" cy="128" r="17"/><circle cx="169" cy="113" r="5"/><circle cx="193" cy="113" r="5"/>
+  <ellipse cx="181" cy="137" rx="9" ry="6" fill="#f2b84b"/>
+  <path d="M179 129h4l-2 2z" fill="var(--accent,#2459a3)"/>
+  <!-- chinchilla -->
+  <path d="M206 146c-3-30 42-30 40 0z"/><circle cx="211" cy="116" r="9"/><circle cx="241" cy="116" r="9"/>
+  <path d="M223 134h6l-3 3zM210 134l10 1M210 140l10-2M242 134l-10 1M242 140l-10-2"/>
+  <!-- terrapin -->
+  <path d="M256 146c2-26 46-26 48 0z"/><path d="M262 146l8-12h20l8 12M270 134l10-8 10 8"/>
+  <path d="M302 140c0-10 16-12 16-2c0 6-8 8-16 6z"/>
+  <!-- budgie on perch -->
+  <g transform="translate(0 9)">
+  <path d="M340 64c-10 0-16 10-12 22l-8 14 14-8c10 2 16-6 14-16z" fill="#f2b84b"/>
+  <circle cx="342" cy="66" r="9"/>
+  <path d="M350 66l6 3-6 3z" fill="#f2b84b"/>
+  <path d="M337 88v3M343 88v3"/></g>
+  <path d="M326 100h16M334 100v46M326 146h16"/>
+  <!-- eyes -->
+  <g fill="var(--accent,#2459a3)" stroke="none">
+    <circle cx="92" cy="80" r="2.2"/><circle cx="112" cy="80" r="2.2"/>
+    <circle cx="172" cy="89" r="2.2"/><circle cx="190" cy="89" r="2.2"/>
+    <circle cx="175" cy="124" r="2"/><circle cx="187" cy="124" r="2"/>
+    <circle cx="220" cy="128" r="2"/><circle cx="232" cy="128" r="2"/>
+    <circle cx="312" cy="137" r="1.8"/><circle cx="344" cy="73" r="1.6"/><circle cx="33" cy="125" r="1.4"/>
+  </g>
+  <path d="M4 146h352" stroke-width="2"/>
+<metadata></metadata></svg>
+    </div>
+  </section>
+
+  <section class="band" id="pricing">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Free to start.</h2>
+        <p class="lead">The essentials stay free. Plus is for bigger households and more history.</p>
+      </div>
+      <div class="plans">
+        <div class="plan">
+          <h3>Free</h3>
+          <p class="price">S$0</p>
+          <p class="muted">For one or two pets.</p>
+          <ul>
+            <li>Calendar and reminders</li>
+            <li>Daily health check with vet flags</li>
+            <li>Emergency card</li>
+            <li>Sitter sheet link</li>
+          </ul>
+        </div>
+        <div class="plan plus">
+          <h3>Plus</h3>
+          <p class="price">S$2.98 <small>/ month</small></p>
+          <p class="muted">or S$24.98 a year (save 30%)</p>
+          <ul>
+            <li>Everything in Free</li>
+            <li>Unlimited pets</li>
+            <li>Share with family and co-owners</li>
+            <li>Unlimited moments and photos</li>
+            <li>Attach vet reports to records</li>
+          </ul>
+        </div>
+      </div>
+      <p class="pricing-note muted">Planned launch prices. Waitlist members hear first and get the launch offer.</p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap faq">
+      <h2>Questions</h2>
+      <details>
+        <summary>When can I use it?</summary>
+        <p>We're finishing accounts and private households now. Join the waitlist and we'll email you once when it opens.</p>
+      </details>
+      <details>
+        <summary>Do I need to download an app?</summary>
+        <p>No. It runs in your phone's browser, and you can add it to your home screen so it opens like an app. It works on iPhone, Android and computers.</p>
+      </details>
+      <details>
+        <summary>Can my pet sitter or family use it?</summary>
+        <p>Yes. A sitter gets a link to a care sheet for the pets you choose, with nothing to install. Family and co-owners can share the whole household on Plus.</p>
+      </details>
+      <details>
+        <summary>Is the health check medical advice?</summary>
+        <p>No. It helps you notice changes early and decide how soon to call your vet. It doesn't diagnose anything. If you're worried, call your vet.</p>
+      </details>
+      <details>
+        <summary>Who can see my pets' information?</summary>
+        <p>From launch, each household is private to the people you invite, and a sitter only sees what their link shows.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="join" id="join">
+    <div class="wrap">
+      <div class="box">
+        <h2>Be first in when it opens.</h2>
+        <p>Takes 30 seconds. We'll email you once at launch, with the early-member offer.</p>
+        <!-- TODO: replace WAITLIST_FORM_URL with the Google Form's share link -->
+        <a class="btn" href="WAITLIST_FORM_URL" target="_blank" rel="noopener">Join the waitlist</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Pawfully Prepared · Singapore</span>
+    <span>Health flags are a guide, not a diagnosis. Always call your vet if you're worried.</span>
+  </div>
+</footer>
+</body>
+</html>

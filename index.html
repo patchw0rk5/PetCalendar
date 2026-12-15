@@ -428,10 +428,13 @@
   .card-head .primary.quiet { background: none; color: var(--accent); border: none; font-weight: 600; padding: 6px 4px; }
 
   /* Calm UI: title bar with settings, Today checklist, quiet alerts, overflow menu */
-  .pet-chip { margin-left: auto; max-width: 150px; min-width: 7.5rem; flex: 0 1 auto; min-height: 36px !important; border: none; border-radius: 999px;
+  .pet-chip { margin-left: auto; max-width: 150px; min-width: 0; flex: 0 1 auto; min-height: 36px !important; border: none; border-radius: 999px;
               background: var(--card); padding: 0 12px; font-size: 0.9rem; font-weight: 600; color: var(--text); }
   body[data-tab="calendar"] #petRow, body:not([data-tab="calendar"]) .pet-chip { display: none; }
-  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 0 8px; }
+  /* with larger text the pet picker drops under the title rather than shrinking to nothing */
+  html[data-big] .topbar { flex-wrap: wrap; }
+  html[data-big] .pet-chip { min-width: 7.5rem; }
   #goHome { margin-left: -10px; flex: none; }
   #openSettings { flex: none; margin-right: -10px; }
   body[data-tab="home"] #goHome { display: none; }
@@ -532,7 +535,8 @@ function applyTheme(t) {
   });
 }
 applyTheme(localStorage.getItem("petcalendar.theme") || "device");
-document.documentElement.style.fontSize = (localStorage.getItem("petcalendar.size") || "100") + "%";
+function applySize(v) { document.documentElement.style.fontSize = v + "%"; document.documentElement.toggleAttribute("data-big", v !== "100"); }
+applySize(localStorage.getItem("petcalendar.size") || "100");
 </script>
 </head>
 <body>
@@ -2821,7 +2825,7 @@ document.getElementById("goHome").addEventListener("click", () => { location.has
 const sizeNow = localStorage.getItem("petcalendar.size") || "100";
 document.querySelectorAll('#sizeSeg input').forEach(r => {
   r.checked = r.value === sizeNow;
-  r.addEventListener("change", () => { localStorage.setItem("petcalendar.size", r.value); document.documentElement.style.fontSize = r.value + "%"; });
+  r.addEventListener("change", () => { localStorage.setItem("petcalendar.size", r.value); applySize(r.value); });
 });
 const meName = document.getElementById("meName");
 meName.value = localStorage.getItem("petcalendar.me") || "";

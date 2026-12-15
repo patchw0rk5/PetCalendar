@@ -223,7 +223,7 @@
                    font-size: 1.1rem; background: var(--card); border: 1px solid var(--border); overflow: hidden; }
   .pet-btn .fdot { position: absolute; top: 0; right: 6px; width: 11px; height: 11px; box-shadow: 0 0 0 2px var(--bg); }
   .pet-btn img { width: 100%; height: 100%; object-fit: cover; }
-  body:not([data-tab="calendar"]) .pet-btn.all { display: none; }
+  body:not([data-tab="calendar"]):not([data-tab="home"]) .pet-btn.all { display: none; }
   .pet-btn[aria-pressed="true"] { color: var(--text); font-weight: 600; }
   .pet-btn[aria-pressed="true"] .face { border: 2px solid var(--accent); }
   .pet-btn span:last-child { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -313,6 +313,7 @@
   body.guest .owner-only { display: none !important; }
   .account-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .account-bar[hidden] { display: none; }
+  body:not(.sitter)[data-tab="home"]     [data-tab]:not([data-tab~="home"]),
   body:not(.sitter)[data-tab="calendar"] [data-tab]:not([data-tab~="calendar"]),
   body:not(.sitter)[data-tab="info"]     [data-tab]:not([data-tab~="info"]),
   body:not(.sitter)[data-tab="moments"]  [data-tab]:not([data-tab~="moments"]),
@@ -351,6 +352,38 @@
   .sheet-head .link { background: none; border: none; color: var(--accent); justify-self: start; padding: 8px 4px; }
   .sheet-head .primary { justify-self: end; }
   h1 { margin-top: 8px; }
+
+  /* Sign-in page and home */
+  .gate { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg);
+          padding: calc(env(safe-area-inset-top) + var(--s6)) var(--s4) var(--s6); }
+  .gate-inner { max-width: 360px; margin: 0 auto; }
+  .gate-logo svg { width: 56px; height: 56px; fill: var(--accent); display: block; margin: var(--s6) auto var(--s3); }
+  .gate h1 { text-align: center; margin: 0 0 var(--s5); font-size: var(--t-title); }
+  .gate h2 { font-size: var(--t-section); margin: 0; }
+  .gate-form { display: flex; flex-direction: column; gap: var(--s3); }
+  .gate-form label { font-size: var(--t-meta); }
+  .gate-form input { font-size: var(--t-body); min-height: 48px; padding: 0 var(--s3); border-radius: var(--r-s); }
+  .gate-form .primary { align-self: stretch; min-height: 48px; font-weight: 600; margin-top: var(--s2); }
+  .gate-form .link { align-self: center; min-height: 44px; }
+  .field-error { color: var(--danger-text); font-size: var(--t-meta); margin: 0; }
+  body.gated main, body.gated .tabbar, body.gated .fab { display: none !important; }
+  .home-pet { display: flex; align-items: center; gap: var(--s3); margin: 0 0 var(--s3); }
+  .home-pet .face { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+                    background: var(--card); border: 2px solid var(--accent); font-size: 1.4rem; font-weight: 700; color: var(--accent); flex: none; }
+  .home-pet .face img { width: 100%; height: 100%; object-fit: cover; }
+  .home-pet small { display: block; color: var(--muted); font-size: var(--t-meta); }
+  .home-pet strong { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.4rem; }
+  .home-intro { color: var(--muted); font-size: var(--t-body); line-height: 1.4; margin: var(--s2) 0 var(--s5); max-width: 36ch; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+  .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); min-height: 132px; padding: var(--s4);
+          border: none; border-radius: var(--r-l); background: var(--card); text-align: left; color: var(--text); }
+  .tile svg { width: 30px; height: 30px; color: var(--accent); }
+  .tile strong { display: block; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: var(--t-section); }
+  .tile small { display: block; color: var(--muted); font-size: var(--t-meta); line-height: 1.3; margin-top: 2px; }
+  .tile:active { transform: scale(0.98); }
+  @media (prefers-reduced-motion: reduce) { .tile:active { transform: none; } }
+  body[data-tab="home"] .fab { display: none; }
+  #leaveApp { margin: var(--s3) 0 0; padding-left: 0; }
 
   /* Declutter: dot calendar, day agenda, forms behind a button */
   .cell { min-height: 46px !important; border: none; border-radius: 10px; background: transparent; text-align: center; padding: 4px 2px; }
@@ -474,13 +507,48 @@
 </head>
 <body>
 <div id="loader" role="status" aria-label="Loading your calendar"><div><div class="paws" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg></div><p>Pet Calendar</p></div></div>
+<section class="gate" id="signInPage" hidden aria-labelledby="signInTitle">
+  <div class="gate-inner">
+    <div class="gate-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="5.5" ry="4.5"/><ellipse cx="5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="14.5" cy="5.5" rx="2.2" ry="2.9"/><ellipse cx="19" cy="10" rx="2.2" ry="2.8"/></svg></div>
+    <h1 id="signInTitle">Pet Calendar</h1>
+    <form id="signInForm" class="gate-form" novalidate>
+      <label>Email <input type="email" id="signInEmail" autocomplete="username" inputmode="email" placeholder="you@example.com"></label>
+      <label>Password <input type="password" id="signInPassword" autocomplete="current-password"></label>
+      <button class="primary" type="submit">Sign in</button>
+      <button type="button" class="link" id="forgotLink">Forgot password?</button>
+    </form>
+    <form id="resetForm" class="gate-form" novalidate hidden>
+      <h2>Reset your password</h2>
+      <p class="hint">Enter the email you signed up with. We'll send a link to set a new password.</p>
+      <label>Email <input type="email" id="resetEmail" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
+      <p class="field-error" id="resetError" role="alert" hidden></p>
+      <button class="primary" type="submit" id="sendReset">Send reset link</button>
+      <p class="hint" id="resetMsg" role="status"></p>
+      <button type="button" class="link" id="backToSignIn">Back to sign in</button>
+    </form>
+  </div>
+</section>
+
 <main>
   <div class="topbar">
     <h1 id="pageTitle">Today</h1>
     <select id="viewPet" class="pet-chip sitter-hide" aria-label="Show events for"></select>
     <button type="button" class="icon-btn sitter-hide" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="fdot amber" id="settingsDot" hidden></span></button>
   </div>
+  <section class="home-pet sitter-hide" data-tab="home" aria-live="polite">
+    <span class="face" id="homePetFace" aria-hidden="true"></span>
+    <span><small>Showing</small><strong id="homePetName">All pets</strong></span>
+  </section>
   <nav class="pet-row sitter-hide" id="petRow" aria-label="Choose a pet"></nav>
+  <section class="home" data-tab="home">
+    <p class="home-intro">Your pets' care, health, milestones and costs in one calm place, shared with everyone who helps.</p>
+    <nav class="tiles" aria-label="Go to">
+    <button type="button" class="tile" data-go="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span><strong>Calendar</strong><small>Today's tasks and the month</small></span></button>
+    <button type="button" class="tile" data-go="info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="9" r="2"/><circle cx="12" cy="6.5" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-2.5 1.8-5 4-5s4 2.5 4 5c0 1.7-1.4 2.5-4 2.5S8 18.7 8 17z"/></svg><span><strong>Info</strong><small>Profile, health and emergency card</small></span></button>
+    <button type="button" class="tile" data-go="moments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg><span><strong>Moments</strong><small>Milestones with photos</small></span></button>
+    <button type="button" class="tile" data-go="finances"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/></svg><span><strong>Finances</strong><small>Spending this month and year</small></span></button>
+    </nav>
+  </section>
 
   <p class="status sitter-only" id="sitterNote">Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see. <button type="button" onclick="print()">Print this sheet</button></p>
   <p id="status" class="status" hidden></p>
@@ -687,6 +755,7 @@
     <span id="accountText"></span>
     <button type="button" id="signIn" hidden>Sign in with Google</button>
   </div>
+  <button type="button" id="leaveApp" class="link">Sign out of Pet Calendar</button>
   <div class="about owner-only">
     <h3>Calendar</h3>
     <label style="flex-direction:row; align-items:center; gap:8px; font-size:0.9rem; color:var(--text)">Done events on the calendar
@@ -858,7 +927,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, sendPasswordResetEmail }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -1053,6 +1122,7 @@ const NEW_PET = "__new__";
 // Sitter view: a link like ?sitter=Mochi shows only Mochi's profile, calendar and coming-up list.
 // shortcut: anyone with the main link can still edit everything, so this is tidier, not private
 const sitterPet = new URLSearchParams(location.search).get("sitter");
+let savedPet = sitterPet ? null : localStorage.getItem("petcalendar.pet");   // the pet chosen before the app was last closed
 if (sitterPet) {
   document.body.classList.add("sitter");
   document.getElementById("pageTitle").textContent = "🐾 " + sitterPet + "'s care sheet";
@@ -1222,6 +1292,11 @@ function fillPetLists() {
     viewPet.appendChild(o);
   });
   viewPet.value = (viewChoice === "all" || pets.includes(viewChoice)) ? viewChoice : "all";
+  // Once pets have loaded, bring back the last pet chosen, then remember new choices from here on
+  if (savedPet !== null && pets.length) {
+    if (pets.includes(savedPet) || savedPet === "all") viewPet.value = savedPet;
+    savedPet = null;
+  }
 }
 
 function updateNewPetField() {
@@ -1304,7 +1379,19 @@ function moreMenu(label, items) {
 let selDay = todayString();   // the day whose events show under the calendar
 
 // 6. Draw the calendar.
+function renderHomePet() {
+  const name = viewPet.value || "all";
+  document.getElementById("homePetName").textContent = name === "all" ? "All pets" : name;
+  const face = document.getElementById("homePetFace");
+  face.innerHTML = "";
+  const photo = name !== "all" && profileOf(name).photo;
+  if (photo) { const img = document.createElement("img"); img.src = photo; img.alt = ""; face.appendChild(img); }
+  else face.textContent = name === "all" ? "🐾" : name.charAt(0).toUpperCase();
+}
+
 function render() {
+  if (!sitterPet && pets.length && savedPet === null && viewPet.value) localStorage.setItem("petcalendar.pet", viewPet.value);
+  renderHomePet();
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
   const firstWeekday = new Date(year, month, 1).getDay();
@@ -2694,7 +2781,7 @@ document.getElementById("ownerForm").addEventListener("submit", e => {
 });
 
 // 8. Tabs. The address ends in #calendar, #info, #info/health, #moments or #finances, so Back and home-screen links work.
-const TAB_TITLES = { calendar: "Calendar", info: "Info", moments: "Moments", finances: "Finances" };
+const TAB_TITLES = { home: "Pet Calendar", calendar: "Calendar", info: "Info", moments: "Moments", finances: "Finances" };
 // Addresses from before the tabs were reorganised still land in the right place
 const OLD_TABS = { today: "calendar", pets: "info", "pets/info": "info", "pets/health": "info/health", "pets/moments": "moments", "pets/money": "finances" };
 const FAB_LABELS = { moments: "Add moment", finances: "Add spending" };
@@ -2704,7 +2791,7 @@ function showTab() {
   let [first, sub] = raw.split("/");
   const guest = document.body.classList.contains("guest");
   if (guest && (first === "moments" || first === "finances")) first = "calendar";
-  const tab = TAB_TITLES[first] ? first : "calendar";
+  const tab = TAB_TITLES[first] ? first : "home";
   document.body.dataset.sub = tab === "info" ? (sub === "health" ? "health" : "info") : "";
   document.querySelectorAll(".subtabs [data-sub-go]").forEach(b => {
     if (b.dataset.subGo === document.body.dataset.sub) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
@@ -2716,10 +2803,10 @@ function showTab() {
     if (b.dataset.go === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   // Pets shows one pet at a time, so pick the first if "All pets" is chosen
-  if (tab !== "calendar" && viewPet.value === "all" && pets.length) { viewPet.value = pets[0]; render(); }
+  if (tab !== "calendar" && tab !== "home" && viewPet.value === "all" && pets.length) { viewPet.value = pets[0]; render(); }
   window.scrollTo(0, 0);
 }
-document.querySelectorAll(".tabbar [data-go]").forEach(b =>
+document.querySelectorAll(".tabbar [data-go], .tiles [data-go]").forEach(b =>
   b.addEventListener("click", () => { location.hash = b.dataset.go; }));
 // Sub-tabs replace the address, so Back goes to the previous main tab rather than through each sub-tab
 document.querySelectorAll(".subtabs [data-sub-go]").forEach(b =>
@@ -2740,7 +2827,63 @@ document.getElementById("addFab").addEventListener("click", () => {
   // On the calendar, a new event starts on the day you're looking at
   if (document.body.dataset.tab === "calendar") dateInput.value = selDay;
 });
+
+// Sign-in page. shortcut: any email and password (or none) signs in, because password accounts
+// aren't switched on in Firebase yet; swap in signInWithEmailAndPassword when they are.
+const SIGNED_IN = "petcalendar.signedIn";
+function showGate(on) {
+  document.body.classList.toggle("gated", on);
+  document.getElementById("signInPage").hidden = !on;
+}
+document.getElementById("signInForm").addEventListener("submit", e => {
+  e.preventDefault();
+  localStorage.setItem(SIGNED_IN, "1");
+  showGate(false);
+  history.replaceState(null, "", "#home");
+  showTab();
+});
+const pwResetForm = document.getElementById("resetForm"), signInForm = document.getElementById("signInForm");
+const resetEmail = document.getElementById("resetEmail"), resetError = document.getElementById("resetError");
+const RESET_SENT = email => "If " + email + " has an account, a reset link is on its way. Check your inbox and spam folder.";
+document.getElementById("forgotLink").addEventListener("click", () => {
+  resetEmail.value = document.getElementById("signInEmail").value;
+  document.getElementById("resetMsg").textContent = "";
+  signInForm.hidden = true; pwResetForm.hidden = false; resetEmail.focus();
+});
+document.getElementById("backToSignIn").addEventListener("click", () => { pwResetForm.hidden = true; signInForm.hidden = false; });
+const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+resetEmail.addEventListener("blur", () => {
+  const bad = !!resetEmail.value.trim() && !emailOk(resetEmail.value.trim());
+  resetError.textContent = bad ? "Enter an email like you@example.com." : ""; resetError.hidden = !bad;
+});
+resetEmail.addEventListener("input", () => { resetError.hidden = true; });
+pwResetForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = resetEmail.value.trim(), msg = document.getElementById("resetMsg");
+  if (!emailOk(email)) { resetError.textContent = "Enter the email you signed up with."; resetError.hidden = false; return; }
+  const btn = document.getElementById("sendReset");
+  btn.disabled = true; btn.textContent = "Sending…";
+  try {
+    if (!auth) throw { code: "offline" };
+    await sendPasswordResetEmail(auth, email);
+    msg.textContent = RESET_SENT(email);
+  } catch (err) {
+    const code = (err && err.code) || "";
+    console.error("Password reset failed:", code, err);
+    // Same answer whether or not the email has an account, so the page can't be used to find accounts
+    msg.textContent = code === "auth/user-not-found" ? RESET_SENT(email)
+      : ["auth/operation-not-allowed", "auth/configuration-not-found", "auth/permission-denied-on-the-service."].includes(code)
+      ? "Password reset isn't switched on for this calendar yet."
+      : "The link couldn't be sent. Check your connection and try again.";
+  } finally { btn.disabled = false; btn.textContent = "Send reset link"; }
+});
+document.getElementById("leaveApp").addEventListener("click", () => {
+  localStorage.removeItem(SIGNED_IN);
+  document.getElementById("settingsSheet").close();
+  showGate(true);
+});
 showTab();
+if (!sitterPet) showGate(!localStorage.getItem(SIGNED_IN));
 
 // Offline and home-screen support (skipped when the page is opened as a file)
 if ("serviceWorker" in navigator && location.protocol === "https:") {

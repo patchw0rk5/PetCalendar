@@ -389,7 +389,7 @@
   .tabbar .add svg { color: var(--on-accent); background: var(--accent); border-radius: 50%; padding: 4px; width: 32px; height: 32px; }
 
   dialog.sheet { position: fixed; inset: auto 0 0 0; margin: 0 auto; width: 100%; max-width: 640px;
-                 max-height: 92vh; overflow-y: auto; border: none; border-radius: 16px 16px 0 0;
+                 max-height: 92vh; max-height: calc(100dvh - env(safe-area-inset-top) - 16px); overflow-y: auto; border: none; border-radius: 16px 16px 0 0;
                  padding: 0 16px calc(env(safe-area-inset-bottom) + 20px); background: var(--card); color: var(--text); }
   dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.35); }
   dialog.sheet[open] { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -525,6 +525,8 @@
   .row-btn svg { width: 22px; height: 22px; flex: none; }
   .row-btn .chev { margin-left: auto; color: var(--muted); font-weight: 400; }
   .settings h3 { font-size: 0.9rem; margin: 18px 0 4px; }
+  .sign-out { display: block; width: 100%; min-height: 48px; margin: 24px 0 4px; border: 1px solid var(--border); border-radius: var(--r-m, 12px);
+              background: var(--field); color: var(--danger-text); font-weight: 600; font-size: var(--t-body); }
   .settings ul { list-style: disc; padding-left: 20px; }
   .settings li { display: list-item; border: none; padding: 2px 0; }
   .settings .status { margin-top: 8px; }
@@ -851,7 +853,6 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <span id="accountText"></span>
     <button type="button" id="signIn" hidden>Sign in with Google</button>
   </div>
-  <button type="button" id="leaveApp" class="link">Sign out of Pawfully Prepared</button>
   <h3 class="set-head">Appearance</h3>
   <div class="seg" id="themeSeg" role="radiogroup" aria-label="Appearance">
     <label><input type="radio" name="theme" value="device">Match device</label>
@@ -958,6 +959,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
       <li>Once you've signed in to protect the calendar, anyone else with the link can only view it, tick Done and do health checks. Only the people under Who can edit can change anything else.</li>
     </ul></details>
   </div>
+  <button type="button" id="leaveApp" class="sign-out">Sign out</button>
 </dialog>
 
 <dialog class="sheet owner-only" id="momentSheet" aria-labelledby="momentSheetTitle">
@@ -3533,9 +3535,13 @@ pwResetForm.addEventListener("submit", async e => {
   } finally { btn.disabled = false; btn.textContent = "Send reset link"; }
 });
 document.getElementById("leaveApp").addEventListener("click", () => {
+  if (!confirm("Are you sure you want to sign out? You'll need to sign in again to see your pets.")) return;
   localStorage.removeItem(SIGNED_IN);
   document.getElementById("settingsSheet").close();
+  history.replaceState(null, "", "#home");
+  signInForm.reset(); pwResetForm.hidden = true; signInForm.hidden = false;
   showGate(true);
+  window.scrollTo(0, 0);
 });
 showTab();
 if (sitterPet === null) showGate(!localStorage.getItem(SIGNED_IN));

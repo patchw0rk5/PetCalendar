@@ -426,19 +426,11 @@
   .gate-form .link { align-self: center; min-height: 44px; }
   .field-error { color: var(--danger-text); font-size: var(--t-meta); margin: 0; }
   body.gated main, body.gated .tabbar, body.gated .fab { display: none !important; }
-  .home-pet { display: flex; align-items: center; gap: var(--s3); margin: 0 0 var(--s3); }
-  .home-pet .face { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
-                    background: var(--card); border: 2px solid var(--accent); font-size: 1.4rem; font-weight: 700; color: var(--accent); flex: none; }
-  .home-pet .face img { width: 100%; height: 100%; object-fit: cover; }
-  .home-pet small { display: block; color: var(--muted); font-size: var(--t-meta); }
-  .home-pet strong { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.4rem; }
-  .home-intro { color: var(--muted); font-size: var(--t-body); line-height: 1.4; margin: var(--s2) 0 var(--s5); max-width: 36ch; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
   .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); min-height: 132px; padding: var(--s4);
           border: none; border-radius: var(--r-l); background: var(--card); text-align: left; color: var(--text); }
   .tile svg { width: 30px; height: 30px; color: var(--accent); }
   .tile strong { display: block; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: var(--t-section); }
-  .tile small { display: block; color: var(--muted); font-size: var(--t-meta); line-height: 1.3; margin-top: 2px; }
   .tile:active { transform: scale(0.98); }
   @media (prefers-reduced-motion: reduce) { .tile:active { transform: none; } }
   body[data-tab="home"] .fab { display: none; }
@@ -620,18 +612,13 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <select id="viewPet" class="pet-chip sitter-hide" aria-label="Show events for"></select>
     <button type="button" class="icon-btn sitter-hide" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="fdot amber" id="settingsDot" hidden></span></button>
   </div>
-  <section class="home-pet sitter-hide" data-tab="home" aria-live="polite">
-    <span class="face" id="homePetFace" aria-hidden="true"></span>
-    <span><small>Showing</small><strong id="homePetName">All pets</strong></span>
-  </section>
   <nav class="pet-row sitter-hide" id="petRow" aria-label="Choose a pet"></nav>
   <section class="home sitter-hide" data-tab="home">
-    <p class="home-intro">Your pets' care, health, milestones and costs in one calm place, shared with everyone who helps.</p>
     <nav class="tiles" aria-label="Go to">
-    <button type="button" class="tile" data-go="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span><strong>Calendar</strong><small>Today's tasks and the month</small></span></button>
-    <button type="button" class="tile" data-go="info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="9" r="2"/><circle cx="12" cy="6.5" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-2.5 1.8-5 4-5s4 2.5 4 5c0 1.7-1.4 2.5-4 2.5S8 18.7 8 17z"/></svg><span><strong>Info</strong><small>Profile, health and emergency card</small></span></button>
-    <button type="button" class="tile" data-go="moments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg><span><strong>Moments</strong><small>Milestones with photos</small></span></button>
-    <button type="button" class="tile" data-go="finances"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/></svg><span><strong>Finances</strong><small>Spending this month and year</small></span></button>
+    <button type="button" class="tile" data-go="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span><strong>Calendar</strong></span></button>
+    <button type="button" class="tile" data-go="info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="9" r="2"/><circle cx="12" cy="6.5" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-2.5 1.8-5 4-5s4 2.5 4 5c0 1.7-1.4 2.5-4 2.5S8 18.7 8 17z"/></svg><span><strong>Info</strong></span></button>
+    <button type="button" class="tile" data-go="moments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg><span><strong>Moments</strong></span></button>
+    <button type="button" class="tile" data-go="finances"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/></svg><span><strong>Finances</strong></span></button>
     </nav>
   </section>
 
@@ -740,13 +727,13 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
         <div id="healthMoreQs" class="health-qs"></div>
         <fieldset><legend>Anything else? Tick any you see</legend><div class="chips" id="healthSigns"></div></fieldset>
       </details>
-      <label class="full">Anything else (optional)
+      <label class="full">Note
         <input id="healthNote" maxlength="120" placeholder="e.g. Sneezing a little after hay">
       </label>
       <button class="primary" type="submit" id="saveHealth">Save today's check</button>
     </form>
     </details>
-    <details class="add-more" id="weeklyMore" hidden><summary>+ Weekly check due: weight, teeth, ears, coat</summary>
+    <details class="add-more" id="weeklyMore" hidden><summary>+ Weekly check</summary>
     <form id="weeklyForm" class="health-form">
       <label>Weight (<span class="unit-sym">kg</span>, optional) <input type="number" id="weeklyKg" min="0.01" max="450" step="0.01" placeholder="Weigh in a box, then take off the box"></label>
       <div id="weeklyQs" class="health-qs"></div>
@@ -884,7 +871,6 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <h3 class="set-head">Daily reminder</h3>
     <label>Time <input type="time" id="remindAt" value="08:00"></label>
     <button type="button" id="remindIcs">Add reminder to my phone calendar</button>
-    <p class="hint">Your phone's calendar reminds you every day at this time to tick off meds and do the health check.</p>
     <h3 class="set-head">Units</h3>
     <label>Currency <select id="currencySel">
       <option value="SGD">Singapore dollar (S$)</option><option value="MYR">Malaysian ringgit (RM)</option>
@@ -897,9 +883,20 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <h3>Calendar</h3>
     <label style="flex-direction:row; align-items:center; gap:8px; font-size:0.9rem; color:var(--text)">Done events on the calendar
       <select id="showDone"><option value="hide">Hide</option><option value="show">Show</option></select></label>
-    <div class="legend" id="legend"></div>
 
-    <h3>How it works</h3>
+    <h3 id="ownersHead">Who can edit</h3>
+    <div id="ownersBox">
+      <p id="ownersText" class="hint"></p>
+      <ul id="ownersList"></ul>
+      <form id="ownerForm" class="weight-form" hidden>
+        <label>Add someone by their Google email <input type="email" id="ownerEmail" required placeholder="e.g. partner@gmail.com"></label>
+        <button type="submit">Add</button>
+      </form>
+      <button type="button" id="signOut" hidden>Sign out</button>
+    </div>
+
+    <details class="help help-all"><summary>Help</summary>
+    <div class="legend" id="legend"></div>
     <details class="help"><summary>Your pets</summary><ul>
       <li>Add a pet the first time you create an event for them: type their name and pick what kind of pet they are (dog, cat, rabbit, and more, or type your own).</li>
       <li>After that, just pick them from the list.</li>
@@ -955,22 +952,12 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
       <li>It opens full screen from its own icon, and works without signal. Ticks made offline sync when you're back online.</li>
     </ul></details>
 
-    <h3>Who can edit</h3>
-    <div id="ownersBox">
-      <p id="ownersText" class="hint"></p>
-      <ul id="ownersList"></ul>
-      <form id="ownerForm" class="weight-form" hidden>
-        <label>Add someone by their Google email <input type="email" id="ownerEmail" required placeholder="e.g. partner@gmail.com"></label>
-        <button type="submit">Add</button>
-      </form>
-      <button type="button" id="signOut" hidden>Sign out</button>
-    </div>
-
     <details class="help"><summary>Sharing</summary><ul>
       <li>With a pet chosen at the top, tap <strong>⋯</strong> then <strong>Share with a sitter</strong> to copy a link to a simple care sheet: that pet's profile, calendar and coming-up list, with Done boxes the sitter can tick.</li>
       <li>Everyone with the link sees the same calendar, and changes show up for everyone within a moment.</li>
       <li>Once you've signed in to protect the calendar, anyone else with the link can only view it, tick Done and do health checks. Only the people under Who can edit can change anything else.</li>
     </ul></details>
+    </details>
   </div>
   <button type="button" id="leaveApp" class="sign-out">Sign out</button>
 </dialog>
@@ -1616,19 +1603,9 @@ function moreMenu(label, items) {
 let selDay = todayString();   // the day whose events show under the calendar
 
 // 6. Draw the calendar.
-function renderHomePet() {
-  const name = viewPet.value || "all";
-  document.getElementById("homePetName").textContent = name === "all" ? "All pets" : name;
-  const face = document.getElementById("homePetFace");
-  face.innerHTML = "";
-  const photo = name !== "all" && profileOf(name).photo;
-  if (photo) { const img = document.createElement("img"); img.src = photo; img.alt = ""; face.appendChild(img); }
-  else face.textContent = name === "all" ? "🐾" : Array.from(name)[0].toUpperCase();
-}
 
 function render() {
   if (!sitterPet && pets.length && savedPet === null && viewPet.value) localStorage.setItem("petcalendar.pet", viewPet.value);
-  renderHomePet();
   document.body.dataset.allPets = viewPet.value === "all";
   document.getElementById("pickPetHint").hidden = viewPet.value !== "all";
   const year = viewDate.getFullYear();
@@ -1857,8 +1834,7 @@ const UPCOMING_DAYS = 7;
 function renderUpcoming(shown) {
   upcomingList.innerHTML = "";
   renderTodayList(shown);
-  document.getElementById("upcomingTitle").textContent = "Coming up" +
-    (viewPet.value === "all" ? "" : " for " + viewPet.value);
+  document.getElementById("upcomingTitle").textContent = "Coming up";
   const t = new Date();
   const items = [];
   for (let i = 1; i < UPCOMING_DAYS; i++) {
@@ -2062,8 +2038,8 @@ const PROFILE_FIELDS = [
   { key: "conditions", label: "Conditions and as-needed meds", hint: "e.g. Cataracts. Eye drops only if sore" },
   { key: "foods",     label: "Favourite foods",            hint: "e.g. Coriander, banana (as a treat)" },
   { key: "behaviour", label: "Behaviour",                  hint: "e.g. Shy with strangers, thumps when scared" },
-  { key: "habits",    label: "Toilet and drinking habits", hint: "e.g. Litter trained, drinks from a bowl" },
-  { key: "vet",       label: "Vet and emergency contact",  hint: "e.g. Dr Tan, Pet Clinic, 6123 4567" },
+  { key: "habits",    label: "Habits", hint: "e.g. Litter trained, drinks from a bowl" },
+  { key: "vet",       label: "Vet",  hint: "e.g. Dr Tan, Pet Clinic, 6123 4567" },
   { key: "microchip", label: "Microchip number",           hint: "e.g. 985 141 000 123 456" }
 ];
 
@@ -2231,7 +2207,7 @@ function renderProfile() {
     more.type = "button";
     more.className = "link full owner-only";
     more.style.justifySelf = "start";
-    more.textContent = "+ Add " + missing.slice(0, 2).join(", ") + (missing.length > 2 ? " and more" : "");
+    more.textContent = "+ Add details";
     more.addEventListener("click", () => editProfileBtn.click());
     profileView.appendChild(more);
   }
@@ -2670,7 +2646,8 @@ function healthSummary(name, h) {
     const s = signsOf(h);
     return s.length ? s.map(x => x.text.toLowerCase()).join(", ") : "all normal";
   }
-  return "eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() + ", energy " + h.energy.toLowerCase();
+  const odd = [["eating", h.eating], ["poops", h.poop], ["energy", h.energy]].filter(x => x[1] !== "Normal");
+  return odd.length ? odd.map(x => x[0] + " " + x[1].toLowerCase()).join(", ") : "all normal";
 }
 const FLAG_TEXT = {
   red: ["Call your vet today", "For rabbits, guinea pigs and chinchillas, no eating or no poops for 12 hours can be an emergency. Very low energy needs a vet the same day."],
@@ -2765,7 +2742,8 @@ function renderHealth() {
   const due = checkDue(name);
   if (due) status.appendChild(statusLine("due", "Check due", " · last one " + due + " hours ago"));
   const last = list[0];
-  if (last) {
+  const stale = last && due && Date.now() - tm(last) > 864e5;   // "Check due" says enough unless the old check was red
+  if (last && !(stale && flagOf(name, last) !== "red")) {
     const f = flagOf(name, last);
     const [title, advice] = flagText(f, species);
     const when = last.date === todayString() ? " (today" + (last.at ? ", " + timeOf(last.at) : "") + ")" : " (last checked " + niceDate(last.date) + ")";
@@ -2806,7 +2784,7 @@ function renderHealth() {
   const doneNow = !!last && last.date === todayString() && (!rabbit || (last.at && isMorning(last.at) === isMorning(now)));
   const which = rabbit ? (isMorning(now) ? "this morning's" : "this evening's") : "today's";
   document.getElementById("healthMoreLabel").textContent = doneNow ? "Update " + which + " check" : "+ Do " + which + " check";
-  document.getElementById("saveHealth").textContent = "Save " + which + " check";
+  document.getElementById("saveHealth").textContent = "Save";
   const key = name + "|" + todayString() + "|" + which + "|" + doneNow;
   if (healthOpenKey !== key) { document.getElementById("healthMore").open = !doneNow; healthOpenKey = key; }
   document.getElementById("weeklyMore").hidden = !weeklyDue(name);
@@ -2967,7 +2945,7 @@ function renderVisits() {
       const more = document.createElement("details");
       more.className = "add-more";
       const sm = document.createElement("summary");
-      sm.textContent = "Details" + (v.photos && v.photos.length ? " and " + v.photos.length + " photo" + (v.photos.length === 1 ? "" : "s") : "");
+      sm.textContent = "Details";
       more.appendChild(sm);
       rest.forEach(([k, val]) => {
         const p = document.createElement("p");
@@ -3066,7 +3044,7 @@ function renderSpending() {
   document.getElementById("spendTitle").textContent = "Spending";
   document.getElementById("spendMonth").textContent = money(sum(today.slice(0, 7))) + " this month";
   document.getElementById("spendYear").textContent = list.length
-    ? money(sum(today.slice(0, 4))) + " so far in " + today.slice(0, 4) + "."
+    ? money(sum(today.slice(0, 4))) + " this year"
     : all ? "Nothing logged yet. Choose a pet above to add spending." : "Nothing logged yet. Add vet bills, food and supplies to see where the money goes.";
   const ul = document.getElementById("spendList");
   ul.innerHTML = "";
@@ -3454,9 +3432,9 @@ function renderAccount() {
     text.textContent = currentUser.email + " can view only. Ask an owner to add you under Who can edit.";
   }
   // Who can edit, in About
-  document.getElementById("ownersText").textContent = claimed
-    ? "These Google accounts can add, edit and delete. Everyone else with the link can view, tick Done and do health checks."
-    : "Nobody has signed in to protect this calendar yet, so anyone with the link can edit.";
+  // Unclaimed: the account bar at the top already says anyone can edit
+  document.getElementById("ownersHead").hidden = document.getElementById("ownersBox").hidden = !claimed;
+  document.getElementById("ownersText").textContent = "These accounts can edit. Others can view and tick Done.";
   const ul = document.getElementById("ownersList");
   ul.innerHTML = "";
   (owners || []).forEach(email => {

@@ -210,6 +210,13 @@
   .profile-item h3 { margin: 0 0 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
   .profile-item p { margin: 0; font-size: 0.9rem; white-space: pre-wrap; }
   .profile-item p.empty { color: var(--muted); font-style: italic; }
+  .crop { position: relative; width: 160px; height: 160px; border-radius: 50%; overflow: hidden; margin-bottom: 8px;
+          border: 1px solid var(--border); touch-action: none; cursor: grab; background: var(--bg); }
+  .crop:active { cursor: grabbing; }
+  .crop:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+  .crop img { position: absolute; top: 0; left: 0; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  .crop-zoom { flex-direction: row; align-items: center; gap: 10px; max-width: 220px; margin-bottom: 8px; }
+  .crop-zoom input { flex: 1; }
   .pet-photo { width: 120px; height: 120px; object-fit: cover; border-radius: 50%; border: 1px solid var(--border); display: block; margin-bottom: 12px; }
   .photo-field { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
   textarea {
@@ -706,7 +713,10 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <div class="profile-grid" id="profileView" hidden></div>
     <form id="profileForm" hidden>
       <div class="full photo-field">
-        <img class="pet-photo" id="photoPreview" alt="Photo preview" hidden>
+        <div class="crop" id="cropFrame" tabindex="0" role="img" aria-label="Photo. Drag or use the arrow keys to move it." hidden>
+          <img id="photoPreview" alt="" draggable="false">
+        </div>
+        <label class="crop-zoom" id="cropZoomLabel" hidden>Zoom <input type="range" id="cropZoom" min="1" max="3" step="0.01" value="1"></label>
         <label>Photo
           <input type="file" id="photoInput" accept="image/*">
         </label>
@@ -2070,10 +2080,60 @@ const photoPreview = document.getElementById("photoPreview");
 const removePhotoBtn = document.getElementById("removePhoto");
 let photoDraft = "";            // the photo shown in the edit form, as a data URL ("" for none)
 
-function showPhotoDraft() {
+// The photo in the edit form sits in a round frame: drag (or arrow keys) to move it, the slider to zoom.
+// On save the framed square is cut out, so every round photo in the app shows the same part.
+const cropFrame = document.getElementById("cropFrame"), cropZoom = document.getElementById("cropZoom");
+let crop = null;   // { x, y, zoom, scale, F, moved } while a photo is in the edit form
+function showPhotoDraft(isNew = false) {
+  crop = photoDraft ? { x: NaN, y: NaN, zoom: 1, moved: isNew } : null;
+  cropZoom.value = 1;
   photoPreview.src = photoDraft;
-  photoPreview.hidden = !photoDraft;
+  cropFrame.hidden = document.getElementById("cropZoomLabel").hidden = !photoDraft;
   removePhotoBtn.hidden = !photoDraft;
+  if (photoPreview.complete) layoutCrop();
+}
+function layoutCrop() {
+  const F = cropFrame.clientWidth, w = photoPreview.naturalWidth, h = photoPreview.naturalHeight;
+  if (!crop || !F || !w || !h) return;
+  const scale = F / Math.min(w, h) * crop.zoom, dw = w * scale, dh = h * scale;
+  if (isNaN(crop.x)) { crop.x = (F - dw) / 2; crop.y = (F - dh) / 2; }
+  crop.x = Math.min(0, Math.max(F - dw, crop.x));
+  crop.y = Math.min(0, Math.max(F - dh, crop.y));
+  Object.assign(crop, { scale: scale, F: F });
+  Object.assign(photoPreview.style, { width: dw + "px", height: dh + "px", transform: "translate(" + crop.x + "px, " + crop.y + "px)" });
+}
+photoPreview.addEventListener("load", layoutCrop);
+function moveCrop(dx, dy) { if (!crop) return; crop.x += dx; crop.y += dy; crop.moved = true; layoutCrop(); }
+cropFrame.addEventListener("pointerdown", e => {
+  if (!crop) return;
+  cropFrame.setPointerCapture(e.pointerId);
+  let last = [e.clientX, e.clientY];
+  const move = ev => { moveCrop(ev.clientX - last[0], ev.clientY - last[1]); last = [ev.clientX, ev.clientY]; };
+  const up = () => { cropFrame.removeEventListener("pointermove", move); cropFrame.removeEventListener("pointerup", up); cropFrame.removeEventListener("pointercancel", up); };
+  cropFrame.addEventListener("pointermove", move);
+  cropFrame.addEventListener("pointerup", up);
+  cropFrame.addEventListener("pointercancel", up);
+});
+cropFrame.addEventListener("keydown", e => {
+  const d = { ArrowLeft: [8, 0], ArrowRight: [-8, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
+  if (d) { e.preventDefault(); moveCrop(d[0], d[1]); }
+});
+cropZoom.addEventListener("input", () => {
+  if (!crop || !crop.scale) return;
+  const cx = (crop.F / 2 - crop.x) / crop.scale, cy = (crop.F / 2 - crop.y) / crop.scale;   // keep the middle where it is
+  crop.zoom = Number(cropZoom.value);
+  const scale = crop.F / Math.min(photoPreview.naturalWidth, photoPreview.naturalHeight) * crop.zoom;
+  crop.x = crop.F / 2 - cx * scale; crop.y = crop.F / 2 - cy * scale; crop.moved = true;
+  layoutCrop();
+});
+// The framed part as a 400px square JPEG, or the photo unchanged if it wasn't moved
+function croppedPhoto() {
+  if (!crop || !crop.moved || !crop.scale) return photoDraft;
+  const c = document.createElement("canvas");
+  c.width = c.height = 400;
+  const side = crop.F / crop.scale;
+  c.getContext("2d").drawImage(photoPreview, -crop.x / crop.scale, -crop.y / crop.scale, side, side, 0, 0, 400, 400);
+  return c.toDataURL("image/jpeg", 0.85);
 }
 
 // Shrinks a photo to at most 400px on its longest side and returns it as a JPEG data URL.
@@ -2099,12 +2159,12 @@ photoInput.addEventListener("change", async () => {
   const file = photoInput.files[0];
   if (!file) return;
   try {
-    photoDraft = await shrinkPhoto(file);
+    photoDraft = await shrinkPhoto(file, 1200, 0.9);   // bigger for framing; cut to 400px when saved
   } catch {
     alert("That file couldn't be opened as a photo. Try a JPG or PNG.");
   }
   photoInput.value = "";
-  showPhotoDraft();
+  showPhotoDraft(true);
 });
 
 removePhotoBtn.addEventListener("click", () => {
@@ -3083,6 +3143,7 @@ editProfileBtn.addEventListener("click", () => {
   showPhotoDraft();
   profileEditingFor = name;
   renderProfile();
+  layoutCrop();   // the frame has a size only once the form shows
 });
 
 document.getElementById("cancelProfile").addEventListener("click", () => {
@@ -3101,6 +3162,7 @@ profileForm.addEventListener("submit", e => {
   // Only send what changed, so two people editing different fields don't undo each other
   const before = profileOf(name);
   const data = { name: before.name || name };
+  photoDraft = croppedPhoto();
   if ((photoDraft || "") !== (before.photo || "")) data.photo = photoDraft;
   PROFILE_FIELDS.forEach(f => {
     const v = document.getElementById("profile-" + f.key).value.trim();

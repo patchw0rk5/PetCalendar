@@ -226,6 +226,29 @@
 
   .status.lab { background: transparent; border-style: dashed; border-color: var(--accent); }
   body:not(.sitter) .sitter-only, body.sitter .owner-only { display: none !important; }
+  /* Sitter dashboard (?sitter with no name): only the client list */
+  body:not(.sitterhome) .sitterhome-only,
+  body.sitterhome main > :not(.topbar):not(#clientsView):not(#status), body.sitterhome .tabbar,
+  body.sitterhome .fab, body.sitterhome .sitter-hide { display: none !important; }
+  #sitterNote a { color: var(--accent); font-weight: 600; text-decoration: none; display: inline-block; padding: 6px 0; }
+  .clients-summary { color: var(--muted); margin: -6px 0 14px; }
+  .client-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .client-head .face { position: relative; width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center;
+                       background: var(--bg); font-weight: 700; }
+  .client-head .face img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .client-head .fdot { position: absolute; top: 0; right: 0; box-shadow: 0 0 0 2px var(--card); }
+  .client-head .who { flex: 1; display: flex; flex-direction: column; }
+  .client-head .who strong { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.1rem; }
+  .client-head small { color: var(--muted); font-size: var(--t-meta); }
+  .client-head small.red { color: var(--danger-text); font-weight: 600; }
+  .client-head small.amber { color: var(--warn); font-weight: 600; }
+  .client-tasks li { flex-wrap: nowrap !important; gap: 12px; padding: 10px 0; min-height: 56px; }
+  .client-tasks li .donebox { margin: 0 !important; }
+  .client-tasks li.done-row .text { text-decoration: line-through; color: var(--muted); }
+  .client-tasks .tdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .client-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .client-actions a, .client-actions button { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+                       border: 1px solid var(--border); border-radius: 10px; color: var(--accent); background: none; font-weight: 600; text-decoration: none; }
 
   /* Pet switcher: round photos, the chosen pet ringed in marigold */
   .pet-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; margin-bottom: 2px; }
@@ -593,7 +616,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <span><small>Showing</small><strong id="homePetName">All pets</strong></span>
   </section>
   <nav class="pet-row sitter-hide" id="petRow" aria-label="Choose a pet"></nav>
-  <section class="home" data-tab="home">
+  <section class="home sitter-hide" data-tab="home">
     <p class="home-intro">Your pets' care, health, milestones and costs in one calm place, shared with everyone who helps.</p>
     <nav class="tiles" aria-label="Go to">
     <button type="button" class="tile" data-go="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span><strong>Calendar</strong><small>Today's tasks and the month</small></span></button>
@@ -603,8 +626,21 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     </nav>
   </section>
 
-  <p class="status sitter-only" id="sitterNote">Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see. <button type="button" onclick="print()">Print this sheet</button></p>
+  <p class="status sitter-only" id="sitterNote"><a href="?sitter">‹ All my clients</a><br>Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see. <button type="button" onclick="print()">Print this sheet</button></p>
   <p id="status" class="status" hidden></p>
+
+  <section id="clientsView" class="sitterhome-only">
+    <p class="clients-summary" id="clientsSummary" aria-live="polite"></p>
+    <div id="clientCards"></div>
+    <details class="card fold" id="addClient">
+      <summary><h2>Add a client</h2><span class="summary-line">Paste the care sheet link the owner sent you</span></summary>
+      <form id="addClientForm">
+        <label class="full">Care sheet link<input id="clientLink" required autocomplete="off" placeholder="…/index.html?sitter=Mochi"></label>
+        <button class="primary" type="submit">Add client</button>
+        <p class="hint full" id="clientMsg" role="status"></p>
+      </form>
+    </details>
+  </section>
 
 
   <div id="momentPrompts" data-tab="calendar"></div>
@@ -1277,6 +1313,25 @@ if (sitterPet) {
   document.body.classList.add("sitter");
   document.getElementById("pageTitle").textContent = "🐾 " + sitterPet + "'s care sheet";
 }
+// Sitter dashboard: ?sitter with no name lists every pet whose care sheet this device has opened.
+// shortcut: the client list lives in this browser only; move it to the sitter's account once accounts exist
+const sitterHome = sitterPet === "";
+if (sitterHome) {
+  document.body.classList.add("sitterhome");
+  document.getElementById("pageTitle").textContent = "My clients";
+}
+const CLIENTS = "petcalendar.clients";
+function clients() {
+  try { const l = JSON.parse(localStorage.getItem(CLIENTS)); return Array.isArray(l) ? l.filter(n => typeof n === "string") : []; }
+  catch { return []; }
+}
+function addClient(name) {
+  const l = clients();
+  if (!l.some(n => n.toLowerCase() === name.toLowerCase())) localStorage.setItem(CLIENTS, JSON.stringify(l.concat(name)));
+}
+function removeClient(name) {
+  localStorage.setItem(CLIENTS, JSON.stringify(clients().filter(n => n.toLowerCase() !== name.toLowerCase())));
+}
 
 // 4. Dates are stored as text like "2026-11-18".
 function dateString(year, month, day) {
@@ -1571,6 +1626,7 @@ function render() {
   const today = todayString();
   const sitterMissing = sitterPet && pets.length && !pets.some(p => p.toLowerCase() === sitterPet.toLowerCase());
   if (sitterMissing) showStatus("This care sheet link doesn't match a pet. Ask the owner for a new link.");
+  else if (sitterPet && pets.length) addClient(pets.find(p => p.toLowerCase() === sitterPet.toLowerCase()));
   const shown = sitterMissing ? [] : events.filter(ev => viewPet.value === "all" || ev.pet.toLowerCase() === viewPet.value.toLowerCase());
   deletePetBtn.hidden = viewPet.value === "all";
 
@@ -1671,7 +1727,116 @@ function render() {
   renderHealth();
   renderVisits();
   document.getElementById("openEmergency").hidden = viewPet.value === "all";
+  if (sitterHome) renderClients();
 }
+
+// Sitter dashboard: one card per client pet with today's tasks, health flag and quick links
+function renderClients() {
+  const box = document.getElementById("clientCards");
+  box.innerHTML = "";
+  const today = todayString();
+  let due = 0, done = 0;
+  const list = clients();
+  list.forEach(saved => {
+    const name = pets.find(p => p.toLowerCase() === saved.toLowerCase());
+    const card = document.createElement("section");
+    card.className = "card client";
+    const head = document.createElement("div");
+    head.className = "client-head";
+    const face = document.createElement("span");
+    face.className = "face";
+    face.setAttribute("aria-hidden", "true");
+    const who = document.createElement("span");
+    who.className = "who";
+    const strong = document.createElement("strong");
+    strong.textContent = name || saved;
+    const small = document.createElement("small");
+    who.append(strong, small);
+    head.append(face, who, moreMenu("More for " + saved, [["Remove from my clients", () => { removeClient(saved); renderClients(); }, true]]));
+    card.appendChild(head);
+    box.appendChild(card);
+    if (!name) {
+      face.textContent = Array.from(saved)[0].toUpperCase();
+      small.textContent = serverSeen ? "The owner has removed or renamed this pet. Ask them for a new link." : "Loading…";
+      return;
+    }
+    const p = profileOf(name);
+    if (p.photo) { const img = document.createElement("img"); img.src = p.photo; img.alt = ""; face.appendChild(img); }
+    else face.textContent = Array.from(name)[0].toUpperCase();
+
+    const tasks = events.filter(ev => TYPES[ev.type] && ev.pet.toLowerCase() === name.toLowerCase() && eventOnDay(ev, today))
+                        .sort((a, b) => isDone(a, today) - isDone(b, today));
+    const n = tasks.filter(ev => isDone(ev, today)).length;
+    due += tasks.length; done += n;
+    const flag = recentFlag(name);
+    if (flag) {
+      const dot = document.createElement("span");
+      dot.className = "fdot " + flag;
+      face.appendChild(dot);
+      const gap = mealGap(name);
+      const warn = document.createElement("small");
+      warn.className = flag;
+      warn.textContent = gap ? "No meal logged for " + gap + " days" : FLAG_TEXT[flag][0];
+      who.appendChild(warn);
+    }
+    small.textContent = [p.species, !tasks.length ? "Nothing due today" : n === tasks.length ? "All done today" : n + " of " + tasks.length + " done today"].filter(Boolean).join(" · ");
+
+    if (tasks.length) {
+      const ul = document.createElement("ul");
+      ul.className = "client-tasks";
+      tasks.forEach(ev => {
+        const type = TYPES[ev.type];
+        const li = document.createElement("li");
+        if (isDone(ev, today)) li.className = "done-row";
+        const text = document.createElement("span");
+        text.className = "text";
+        text.textContent = type.label;
+        const detail = [courseText(ev, today), ev.notes].filter(Boolean).join(" · ");
+        if (detail && !isDone(ev, today)) {
+          const notes = document.createElement("div");
+          notes.className = "notes clamp";
+          notes.textContent = detail;
+          text.appendChild(notes);
+        }
+        const dot = document.createElement("span");
+        dot.className = "tdot";
+        dot.style.background = type.color;
+        li.append(doneToggle(ev, today), text, dot);
+        ul.appendChild(li);
+      });
+      card.appendChild(ul);
+    }
+    const actions = document.createElement("div");
+    actions.className = "client-actions";
+    const sheet = document.createElement("a");
+    sheet.href = "?sitter=" + encodeURIComponent(name);
+    sheet.textContent = "Care sheet";
+    const sos = document.createElement("button");
+    sos.type = "button";
+    sos.textContent = "Emergency card";
+    sos.addEventListener("click", () => openEmergency(name));
+    actions.append(sheet, sos);
+    card.appendChild(actions);
+  });
+  document.getElementById("addClient").open = !list.length;
+  document.getElementById("clientsSummary").textContent = !list.length
+    ? "No clients yet. When an owner sends you a care sheet link, open it on this phone and their pet appears here."
+    : "Today: " + (due ? (done === due ? "all " + due + " tasks done" : done + " of " + due + " tasks done") : "nothing due") +
+      " across " + list.length + (list.length === 1 ? " pet" : " pets");
+}
+document.getElementById("addClientForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = document.getElementById("clientLink").value.trim();
+  let want = v;
+  try { want = new URL(v).searchParams.get("sitter") || ""; } catch { /* not a link: treat it as the pet's name */ }
+  const name = pets.find(p => p.toLowerCase() === want.toLowerCase());
+  const msg = document.getElementById("clientMsg");
+  if (!name) { msg.textContent = "That link doesn't match a pet. Ask the owner to send it again."; return; }
+  addClient(name);
+  msg.textContent = name + " added.";
+  e.target.reset();
+  renderClients();
+});
 
 // 6a. "Coming up": events in the next 7 days that haven't been ticked off.
 const upcomingList = document.getElementById("upcomingList");
@@ -2767,8 +2932,8 @@ function renderVisits() {
 
 // ---- Emergency card: everything a stranger or a new vet needs, on one screen
 const emergencySheet = document.getElementById("emergencySheet");
-document.getElementById("openEmergency").addEventListener("click", () => {
-  const name = viewPet.value;
+document.getElementById("openEmergency").addEventListener("click", () => openEmergency(viewPet.value));
+function openEmergency(name) {
   if (name === "all") return;
   const p = profileOf(name);
   document.getElementById("emergencyName").textContent = name;
@@ -2811,7 +2976,7 @@ document.getElementById("openEmergency").addEventListener("click", () => {
     dl.append(dt, dd);
   });
   emergencySheet.showModal();
-});
+}
 document.getElementById("closeEmergency").addEventListener("click", () => emergencySheet.close());
 emergencySheet.addEventListener("click", e => { if (e.target === emergencySheet) emergencySheet.close(); });
 
@@ -3293,7 +3458,7 @@ function showTab() {
   });
   document.body.dataset.tab = tab;
   document.querySelector("#addFab span").textContent = FAB_LABELS[tab] || "Add";
-  if (!sitterPet) document.getElementById("pageTitle").textContent = TAB_TITLES[tab];
+  if (sitterPet === null) document.getElementById("pageTitle").textContent = TAB_TITLES[tab];
   document.querySelectorAll(".tabbar [data-go]").forEach(b => {
     if (b.dataset.go === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
@@ -3376,7 +3541,7 @@ document.getElementById("leaveApp").addEventListener("click", () => {
   showGate(true);
 });
 showTab();
-if (!sitterPet) showGate(!localStorage.getItem(SIGNED_IN));
+if (sitterPet === null) showGate(!localStorage.getItem(SIGNED_IN));
 
 // Offline and home-screen support (skipped when the page is opened as a file)
 if ("serviceWorker" in navigator && location.protocol === "https:") {

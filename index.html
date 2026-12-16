@@ -244,6 +244,23 @@
   .health-form button.primary { align-self: flex-start; }
   .health-form fieldset { border: none; padding: 0; margin: 0; }
   .health-form legend { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+  .health-qs { display: flex; flex-direction: column; gap: 12px; }
+  details.more-signs > summary { list-style: none; cursor: pointer; color: var(--accent); font-weight: 600; display: block; padding: 11px 0; line-height: 1.4; }
+  details.more-signs > summary::-webkit-details-marker { display: none; }
+  details.more-signs > summary .more-txt { font-weight: 400; color: var(--muted); font-size: var(--t-meta); }
+  details.more-signs[open] > summary { margin-bottom: 8px; }
+  details.more-signs > fieldset { margin-top: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips label { flex-direction: row; align-items: center; color: var(--text); font-size: 0.9rem; border: 1px solid var(--border); border-radius: 999px;
+                 padding: 0 14px; min-height: 40px; cursor: pointer; background: var(--field); }
+  .chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .chips label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .chips label:has(input:focus-visible) { outline: 3px solid var(--sun); outline-offset: 2px; }
+  .flag ul { margin: 6px 0 0; padding-left: 18px; }
+  .flag ul li { display: list-item; list-style: disc; min-height: 0; padding: 2px 0; border: none; }
+  .flag .call { display: flex; width: fit-content; align-items: center; min-height: 44px; margin-top: 6px; padding: 0 16px; border-radius: 999px;
+                background: #d64534; color: #fff; font-weight: 700; text-decoration: none; }
+  .fdot.due { background: var(--accent); }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg label { flex-direction: row; align-items: center; gap: 0; color: var(--text); font-size: 0.9rem;
                border: 1px solid var(--border); border-radius: 999px; padding: 0 14px; min-height: 40px; cursor: pointer; background: var(--field); }
@@ -668,13 +685,22 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <div id="healthStatus"></div>
     <details class="add-more" id="healthMore"><summary id="healthMoreLabel">+ Do today's check</summary>
     <form id="healthForm" class="health-form">
-      <fieldset><legend>Eating</legend><div class="seg" data-name="eating"></div></fieldset>
-      <fieldset><legend>Poops</legend><div class="seg" data-name="poop"></div></fieldset>
-      <fieldset><legend>Energy</legend><div class="seg" data-name="energy"></div></fieldset>
+      <div id="healthQs" class="health-qs"></div>
+      <details class="more-signs" id="moreSigns" hidden><summary>+ More signs <span class="more-txt">· pee, eyes, belly, breathing</span></summary>
+        <div id="healthMoreQs" class="health-qs"></div>
+        <fieldset><legend>Anything else? Tick any you see</legend><div class="chips" id="healthSigns"></div></fieldset>
+      </details>
       <label class="full">Anything else (optional)
         <input id="healthNote" maxlength="120" placeholder="e.g. Sneezing a little after hay">
       </label>
-      <button class="primary" type="submit">Save today's check</button>
+      <button class="primary" type="submit" id="saveHealth">Save today's check</button>
+    </form>
+    </details>
+    <details class="add-more" id="weeklyMore" hidden><summary>+ Weekly check due: weight, teeth, ears, coat</summary>
+    <form id="weeklyForm" class="health-form">
+      <label>Weight (<span class="unit-sym">kg</span>, optional) <input type="number" id="weeklyKg" min="0.01" max="450" step="0.01" placeholder="Weigh in a box, then take off the box"></label>
+      <div id="weeklyQs" class="health-qs"></div>
+      <button class="primary" type="submit">Save weekly check</button>
     </form>
     </details>
     <ul id="healthList"></ul>
@@ -1125,7 +1151,8 @@ function cleanPet(p) {
     species: str(p.species), photo: isPhoto(p.photo) ? p.photo : "",
     weights: dated(p.weights, x => typeof x.kg === "number" && x.kg > 0),
     expenses: dated(p.expenses, x => typeof x.amount === "number" && x.amount >= 0),
-    health: dated(p.health, x => ["eating", "poop", "energy"].every(k => typeof x[k] === "string"))
+    health: dated(p.health, x => ["eating", "poop", "energy"].every(k => typeof x[k] === "string")),
+    weekly: dated(p.weekly, x => ["teeth", "ears", "coat"].every(k => typeof x[k] === "string"))
   });
   if (typeof out.order !== "number") delete out.order;
   return out;
@@ -1852,6 +1879,7 @@ const PROFILE_FIELDS = [
   { key: "likes",     label: "Likes",                      hint: "e.g. Head scratches, cardboard boxes" },
   { key: "dislikes",  label: "Dislikes",                   hint: "e.g. Being picked up, loud noises" },
   { key: "allergies", label: "Allergies",                  hint: "e.g. None known" },
+  { key: "conditions", label: "Conditions and as-needed meds", hint: "e.g. Cataracts. Eye drops only if sore" },
   { key: "foods",     label: "Favourite foods",            hint: "e.g. Coriander, banana (as a treat)" },
   { key: "behaviour", label: "Behaviour",                  hint: "e.g. Shy with strangers, thumps when scared" },
   { key: "habits",    label: "Toilet and drinking habits", hint: "e.g. Litter trained, drinks from a bowl" },
@@ -2005,9 +2033,9 @@ function renderPetRow() {
     if (flag) {
       const dot = document.createElement("span");
       dot.className = "fdot " + flag;
-      dot.title = FLAG_TEXT[flag][0];
+      dot.title = flagText(flag, speciesOf(name))[0];
       b.append(dot);
-      b.setAttribute("aria-label", name + ", health: " + FLAG_TEXT[flag][0].toLowerCase());
+      b.setAttribute("aria-label", name + ", health: " + flagText(flag, speciesOf(name))[0].toLowerCase());
     }
     b.append(face, label);
     b.addEventListener("click", () => { if (dragDone) return; viewPet.value = name; render(); });
@@ -2272,7 +2300,8 @@ function renderMomentPrompts() {
   box.innerHTML = "";
   // A red or amber health check from today or yesterday stays on Today until things are normal again
   pets.filter(n => viewPet.value === "all" || n === viewPet.value).forEach(n => {
-    const f = recentFlag(n);
+    const due = checkDue(n);
+    const f = recentFlag(n) || (due ? "due" : null);
     if (!f) return;
     const h = latestHealth(n);
     const line = document.createElement("button");
@@ -2283,12 +2312,12 @@ function renderMomentPrompts() {
     dot.className = "fdot " + f;
     const t = document.createElement("span");
     const strong = document.createElement("strong");
-    strong.textContent = n + ": " + FLAG_TEXT[f][0].toLowerCase();
+    strong.textContent = n + ": " + (f === "due" ? "health check due" : flagText(f, speciesOf(n))[0].toLowerCase());
     const more = document.createElement("span");
     more.className = "more-txt";
     const gap = mealGap(n);
     more.textContent = gap ? " · no meal logged for " + gap + " days" :
-      " · eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() + ", energy " + h.energy.toLowerCase();
+      f === "due" ? " · last one " + due + " hours ago" : " · " + healthSummary(n, h);
     t.append(strong, more);
     line.append(dot, t);
     line.addEventListener("click", () => { viewPet.value = n; location.hash = "info/health"; render(); });
@@ -2319,27 +2348,75 @@ function renderMomentPrompts() {
     });
 }
 
-// ---- Daily health check, saved on the pet as health: [{ date, eating, poop, energy, note, by }]
-const HEALTH_CHOICES = {
-  eating: ["Normal", "Less", "None"],
-  poop: ["Normal", "Smaller", "Soft", "None"],
-  energy: ["Normal", "Quiet", "Very low"]
-};
-document.querySelectorAll(".seg[data-name]").forEach(seg => {
-  HEALTH_CHOICES[seg.dataset.name].forEach((c, i) => {
-    const l = document.createElement("label");
-    const input = document.createElement("input");
-    input.type = "radio";
-    input.name = seg.dataset.name;
-    input.value = c;
-    input.checked = i === 0;
-    l.append(input, c);
-    seg.appendChild(l);
+// ---- Daily health check, saved on the pet as health: [{ date, at, eating, poop, energy, note, by }]
+// Rabbits get the Rabbit Daily Health Check questions instead, with pee, eyes, belly, breathing and signs[] too.
+// Each question: [saved value, label, flag]. The first option is normal.
+const GENERIC_CHECK = [
+  { key: "eating", legend: "Eating", opts: [["Normal", "Normal"], ["Less", "Less"], ["None", "None"]] },
+  { key: "poop", legend: "Poops", opts: [["Normal", "Normal"], ["Smaller", "Smaller"], ["Soft", "Soft"], ["None", "None"]] },
+  { key: "energy", legend: "Energy", opts: [["Normal", "Normal"], ["Quiet", "Quiet"], ["Very low", "Very low"]] }
+];
+// From the Rabbit Daily Health Check (HRSS care guide, rabbit.org, RSPCA). Red and amber lines still to be confirmed by a vet.
+const RABBIT_CHECK = [
+  { key: "eating", legend: "Eating since last check", opts: [["Normal", "As usual"], ["Less", "Less or picky", "amber"], ["None", "Not eating", "red"]] },
+  { key: "poop", legend: "Droppings since last check", opts: [["Normal", "Usual, round"], ["Smaller", "Fewer or smaller", "amber"],
+    ["Fur", "Strung with fur", "amber"], ["Misshapen", "Misshapen", "red"], ["None", "None", "red"], ["Diarrhoea", "Diarrhoea", "red"]] },
+  { key: "energy", legend: "Energy and posture", opts: [["Normal", "Relaxed, curious"], ["Quiet", "Quieter", "amber"], ["Hunched", "Hunched or still", "red"]] },
+  { key: "pee", more: true, legend: "Pee", opts: [["Normal", "Normal"], ["Straining", "Straining or outside the box", "amber"], ["Blood", "Blood in it", "red"]] },
+  { key: "eyes", more: true, legend: "Eyes and nose", opts: [["Normal", "Bright, clean"], ["Runny", "Runny or sneezing", "amber"], ["Dull", "Dull or cloudy", "amber"]] },
+  { key: "belly", more: true, legend: "Belly (gentle touch)", opts: [["Normal", "Soft"], ["Bloated", "Bloated or hard", "red"]] },
+  { key: "breathing", more: true, legend: "Breathing", opts: [["Normal", "Normal"], ["Fast", "Fast or noisy", "amber"], ["Mouth", "Through the mouth", "red"]] }
+];
+const RABBIT_SIGNS = [["Head tilt or losing balance", "red"], ["Loud teeth grinding", "red"], ["Ears very hot or cold", "red"],
+  ["Wound, bleeding or a fall", "red"], ["May have eaten something poisonous", "red"], ["Wet chin or drooling", "amber"],
+  ["Dirty or wet bottom", "amber"], ["New lump or bump", "amber"], ["Sore or bare heels", "amber"]];
+const RABBIT_WEEKLY = [
+  { key: "teeth", legend: "Teeth", opts: [["Normal", "Look normal"], ["Uneven", "Overgrown or uneven", "amber"]] },
+  { key: "ears", legend: "Ears inside", opts: [["Normal", "Clean"], ["Dirty", "Crusty, smelly or head shaking", "amber"]] },
+  { key: "coat", legend: "Coat", opts: [["Normal", "Looks good"], ["Problem", "Dandruff, bald patches, fleas or mites", "amber"]] }
+];
+const isRabbit = species => /rabbit|bunny/i.test(species || "");
+function buildQs(box, spec) {
+  box.innerHTML = "";
+  spec.forEach(q => {
+    const fs = document.createElement("fieldset");
+    const lg = document.createElement("legend");
+    lg.textContent = q.legend;
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    q.opts.forEach((o, i) => {
+      const l = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = q.key;
+      input.value = o[0];
+      input.checked = input.defaultChecked = i === 0;
+      l.append(input, o[1]);
+      seg.appendChild(l);
+    });
+    fs.append(lg, seg);
+    box.appendChild(fs);
   });
-});
+}
+// When a check was done; checks saved before times were kept count as midday
+const tm = h => h.at || new Date(h.date + "T12:00").getTime();
+const newestFirst = (a, b) => tm(b) - tm(a);
+const timeOf = t => new Date(t).toLocaleTimeString("en-SG", { hour: "numeric", minute: "2-digit" });
+const isMorning = t => new Date(t).getHours() < 12;
+// A rabbit check's answers that aren't normal: [{ key, text, flag }]
+function signsOf(h) {
+  const out = [];
+  RABBIT_CHECK.forEach(q => { const o = q.opts.find(o => o[0] === h[q.key]); if (o && o[2]) out.push({ key: q.key, text: o[1], flag: o[2] }); });
+  arr(h.signs).forEach(s => { const o = RABBIT_SIGNS.find(o => o[0] === s); if (o) out.push({ key: s, text: s, flag: o[1] }); });
+  return out;
+}
 // Species whose gut can stop quickly: no food or no poops is urgent for them
 const FAST_GUT = ["rabbit", "guinea pig", "chinchilla"];
 function healthFlag(h, species) {
+  if (isRabbit(species) && h.pee) {   // a rabbit check (older rabbit checks used the short questions below)
+    const s = signsOf(h);
+    return s.some(x => x.flag === "red") ? "red" : s.length ? "amber" : "green";
+  }
   const fastGut = FAST_GUT.some(x => (species || "").toLowerCase().includes(x));
   if (h.energy === "Very low") return "red";
   if (fastGut && (h.eating === "None" || h.poop === "None")) return "red";
@@ -2348,11 +2425,34 @@ function healthFlag(h, species) {
   if (h.eating !== "Normal" || h.poop !== "Normal" || h.energy !== "Normal") return "amber";
   return "green";
 }
+// For rabbits, the same amber answer twice within 24 hours counts as red (the Sheet's rule; vet to confirm)
+function repeatedSigns(name, h) {
+  if (!isRabbit(speciesOf(name)) || !h.pee) return [];
+  const before = (profileOf(name).health || []).filter(o => o.pee && tm(o) < tm(h) && tm(h) - tm(o) <= 864e5);
+  return signsOf(h).filter(x => x.flag === "amber" && before.some(o => signsOf(o).some(y => y.flag === "amber" && y.key === x.key))).map(x => x.key);
+}
+function flagOf(name, h) {
+  const f = healthFlag(h, speciesOf(name));
+  return f === "amber" && repeatedSigns(name, h).length ? "red" : f;
+}
+function healthSummary(name, h) {
+  if (isRabbit(speciesOf(name)) && h.pee) {
+    const s = signsOf(h);
+    return s.length ? s.map(x => x.text.toLowerCase()).join(", ") : "all normal";
+  }
+  return "eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() + ", energy " + h.energy.toLowerCase();
+}
 const FLAG_TEXT = {
   red: ["Call your vet today", "For rabbits, guinea pigs and chinchillas, no eating or no poops for 12 hours can be an emergency. Very low energy needs a vet the same day."],
   amber: ["Keep a close eye", "Check again in a few hours. Call your vet if it isn't better within a day, or sooner if it gets worse."],
   green: ["All normal", "Nothing to watch today."]
 };
+const RABBIT_FLAG_TEXT = {
+  red: ["Call your rabbit-savvy vet now", "Rabbits can go downhill within hours. Don't wait to see if it passes."],
+  amber: ["Keep a close eye", "Check again in 2 to 3 hours. Call your rabbit-savvy vet today or tomorrow, or now if it gets worse."],
+  green: FLAG_TEXT.green
+};
+const flagText = (f, species) => (isRabbit(species) ? RABBIT_FLAG_TEXT : FLAG_TEXT)[f];
 // "red" or "amber" if the latest check, from today or yesterday, wasn't normal; otherwise null
 // For slow eaters: whole days since the last meal (a normal or small meal in a check, or a ticked Feeding),
 // once that's longer than usual for this kind of pet; otherwise 0
@@ -2372,63 +2472,135 @@ function recentFlag(name) {
   const h = latestHealth(name);
   const y = new Date(); y.setDate(y.getDate() - 1);
   if (!h || h.date < dateString(y.getFullYear(), y.getMonth(), y.getDate())) return null;
-  const f = healthFlag(h, speciesOf(name));
+  const f = flagOf(name, h);
   return f === "green" ? null : f;
 }
 function latestHealth(name) {
-  const list = (profileOf(name).health || []).slice().sort((a, b) => b.date.localeCompare(a.date));
-  return list[0] || null;
+  return (profileOf(name).health || []).slice().sort(newestFirst)[0] || null;
 }
-let healthOpenKey = null;
+// Rabbits: hours since the last check, once it's 13 or more (a gut can stop within hours). Not after 3 days, so it doesn't nag forever.
+function checkDue(name) {
+  if (!isRabbit(speciesOf(name))) return 0;
+  const h = latestHealth(name);
+  const hrs = h ? Math.floor((Date.now() - tm(h)) / 36e5) : 0;
+  return hrs >= 13 && hrs < 72 ? hrs : 0;
+}
+function weeklyDue(name) {
+  if (!isRabbit(speciesOf(name))) return false;
+  const d = new Date(); d.setDate(d.getDate() - 6);
+  const since = dateString(d.getFullYear(), d.getMonth(), d.getDate());
+  return !(profileOf(name).weekly || []).some(w => w.date >= since);
+}
+function statusLine(dotClass, title, more) {
+  const g = document.createElement("div");
+  g.className = "alert-line";
+  g.setAttribute("role", "status");
+  const d = document.createElement("span"); d.className = "fdot " + dotClass;
+  const t = document.createElement("strong"); t.textContent = title;
+  const m = document.createElement("span"); m.className = "more-txt"; m.textContent = more;
+  const w = document.createElement("span"); w.append(t, m);
+  g.append(d, w);
+  return g;
+}
+let healthOpenKey = null, healthFormFor = null;
 function renderHealth() {
   const name = viewPet.value;
   const card = document.getElementById("healthCard");
   card.hidden = name === "all" || !name;
   if (card.hidden) return;
-  document.getElementById("healthTitle").textContent = "Health check";
   const species = speciesOf(name);
-  const list = (profileOf(name).health || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const rabbit = isRabbit(species);
+  document.getElementById("healthTitle").textContent = rabbit ? "Rabbit health check" : "Health check";
+  if (healthFormFor !== rabbit) {   // rebuilt only when the kind of pet changes, so half-filled answers survive updates
+    healthFormFor = rabbit;
+    buildQs(document.getElementById("healthQs"), rabbit ? RABBIT_CHECK.filter(q => !q.more) : GENERIC_CHECK);
+    buildQs(document.getElementById("healthMoreQs"), RABBIT_CHECK.filter(q => q.more));
+    const signs = document.getElementById("healthSigns");
+    signs.innerHTML = "";
+    RABBIT_SIGNS.forEach(s => {
+      const l = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox"; input.name = "signs"; input.value = s[0];
+      l.append(input, s[0]);
+      signs.appendChild(l);
+    });
+    document.getElementById("moreSigns").hidden = !rabbit;
+    buildQs(document.getElementById("weeklyQs"), RABBIT_WEEKLY);
+  }
+  const list = (profileOf(name).health || []).slice().sort(newestFirst);
   const status = document.getElementById("healthStatus");
   status.innerHTML = "";
   const gap = mealGap(name);
-  if (gap) {
-    const g = document.createElement("div");
-    g.className = "alert-line";
-    g.setAttribute("role", "status");
-    const d = document.createElement("span"); d.className = "fdot amber";
-    const t = document.createElement("strong"); t.textContent = "No meal logged for " + gap + " days";
-    const m = document.createElement("span"); m.className = "more-txt"; m.textContent = " · tick Feeding or note a meal in the check";
-    const w = document.createElement("span"); w.append(t, m);
-    g.append(d, w);
-    status.appendChild(g);
-  }
+  if (gap) status.appendChild(statusLine("amber", "No meal logged for " + gap + " days", " · tick Feeding or note a meal in the check"));
+  const due = checkDue(name);
+  if (due) status.appendChild(statusLine("due", "Check due", " · last one " + due + " hours ago"));
   const last = list[0];
   if (last) {
-    const f = healthFlag(last, species);
-    const box = document.createElement("div");
-    box.className = f === "red" ? "flag red" : "alert-line";
-    if (f !== "red") { const d = document.createElement("span"); d.className = "fdot " + f; box.appendChild(d); }
-    box.setAttribute("role", f === "red" ? "alert" : "status");
-    const t = document.createElement("strong");
-    t.textContent = FLAG_TEXT[f][0] + (last.date === todayString() ? " (today)" : " (last checked " + niceDate(last.date) + ")");
-    box.append(t, f === "red" ? FLAG_TEXT[f][1] : "");
-    status.appendChild(box);
+    const f = flagOf(name, last);
+    const [title, advice] = flagText(f, species);
+    const when = last.date === todayString() ? " (today" + (last.at ? ", " + timeOf(last.at) : "") + ")" : " (last checked " + niceDate(last.date) + ")";
+    if (f === "red") {
+      const box = document.createElement("div");
+      box.className = "flag red";
+      box.setAttribute("role", "alert");
+      const t = document.createElement("strong");
+      t.textContent = title + when;
+      box.append(t, advice);
+      const s = rabbit && last.pee ? signsOf(last) : [];
+      const again = repeatedSigns(name, last);
+      if (s.length) {
+        const ul = document.createElement("ul");
+        s.forEach(x => { const li = document.createElement("li"); li.textContent = x.text + (again.includes(x.key) ? " (again within a day)" : ""); ul.appendChild(li); });
+        box.appendChild(ul);
+      }
+      const vet = profileOf(name).vet || "";
+      const phone = vet.match(/\+?\d[\d -]{6,}\d/);
+      if (phone) {
+        const a = document.createElement("a");
+        a.className = "call";
+        a.href = "tel:" + phone[0].replace(/[ -]/g, "");
+        a.textContent = "Call " + phone[0].trim();
+        box.appendChild(a);
+      } else {
+        const p = document.createElement("p");
+        p.textContent = "Add your vet's phone number in Profile so you can call from here.";
+        box.appendChild(p);
+      }
+      status.appendChild(box);
+    } else {
+      status.appendChild(statusLine(f, title + when, ""));
+    }
   }
-  // The form stays folded once today's check is in; it opens by itself when today's check is still to do
-  const doneToday = !!last && last.date === todayString();
-  document.getElementById("healthMoreLabel").textContent = doneToday ? "Update today's check" : "+ Do today's check";
-  const key = name + "|" + todayString() + "|" + doneToday;
-  if (healthOpenKey !== key) { document.getElementById("healthMore").open = !doneToday; healthOpenKey = key; }
+  // Rabbits are checked morning and evening; other pets once a day. The form stays folded once the current check is in.
+  const now = Date.now();
+  const doneNow = !!last && last.date === todayString() && (!rabbit || (last.at && isMorning(last.at) === isMorning(now)));
+  const which = rabbit ? (isMorning(now) ? "this morning's" : "this evening's") : "today's";
+  document.getElementById("healthMoreLabel").textContent = doneNow ? "Update " + which + " check" : "+ Do " + which + " check";
+  document.getElementById("saveHealth").textContent = "Save " + which + " check";
+  const key = name + "|" + todayString() + "|" + which + "|" + doneNow;
+  if (healthOpenKey !== key) { document.getElementById("healthMore").open = !doneNow; healthOpenKey = key; }
+  document.getElementById("weeklyMore").hidden = !weeklyDue(name);
+  // History: the last 7 checks and any weekly checks from the same weeks, newest first
+  const rows = list.slice(0, 7).map(h => ({
+    t: tm(h), f: flagOf(name, h),
+    text: niceDate(h.date) + (rabbit && h.at ? ", " + timeOf(h.at) : "") + " · " + healthSummary(name, h).replace(/^./, c => c.toUpperCase()) +
+          (h.note ? ". " + h.note : "") + (h.by ? " (" + h.by + ")" : "")
+  }));
+  const oldest = rows.length ? rows[rows.length - 1].t : 0;
+  (profileOf(name).weekly || []).filter(w => new Date(w.date + "T12:00").getTime() >= oldest).forEach(w => {
+    const bad = RABBIT_WEEKLY.map(q => q.opts.find(o => o[0] === w[q.key])).filter(o => o && o[2]);
+    rows.push({ t: new Date(w.date + "T12:00").getTime(), f: bad.length ? "amber" : "green",
+      text: niceDate(w.date) + " · Weekly: " + (bad.length ? bad.map(o => o[1].toLowerCase()).join(", ") : "teeth, ears and coat fine") + (w.by ? " (" + w.by + ")" : "") });
+  });
   const ul = document.getElementById("healthList");
   ul.innerHTML = "";
-  list.slice(0, 7).forEach(h => {
+  rows.sort((a, b) => b.t - a.t).forEach(r => {
     const li = document.createElement("li");
     const dot = document.createElement("span");
-    dot.className = "fdot " + healthFlag(h, species);
+    dot.className = "fdot " + r.f;
     const text = document.createElement("span");
     text.className = "text";
-    text.textContent = niceDate(h.date) + " · Eating " + h.eating.toLowerCase() + ", poops " + h.poop.toLowerCase() +
-                       ", energy " + h.energy.toLowerCase() + (h.note ? ". " + h.note : "") + (h.by ? " (" + h.by + ")" : "");
+    text.textContent = r.text;
     li.append(dot, text);
     ul.appendChild(li);
   });
@@ -2438,11 +2610,30 @@ document.getElementById("healthForm").addEventListener("submit", e => {
   const name = viewPet.value;
   if (!configured || name === "all") return;
   const form = e.target;
-  const entry = { date: todayString(), eating: form.eating.value, poop: form.poop.value, energy: form.energy.value,
-                  note: document.getElementById("healthNote").value.trim(), by: myName() };
-  // One check per day: saving again today replaces this morning's
-  addToPetList(name, "health", entry, (profileOf(name).health || []).filter(h => h.date === entry.date));
-  document.getElementById("healthNote").value = "";
+  const rabbit = isRabbit(speciesOf(name));
+  const entry = { date: todayString(), at: Date.now(), note: document.getElementById("healthNote").value.trim(), by: myName() };
+  (rabbit ? RABBIT_CHECK : GENERIC_CHECK).forEach(q => { entry[q.key] = form.elements[q.key].value; });
+  if (rabbit) entry.signs = Array.from(form.querySelectorAll("input[name=signs]:checked"), i => i.value);
+  // One check a day (rabbits: one in the morning, one later): saving again replaces it
+  const replaces = (profileOf(name).health || []).filter(h => h.date === entry.date &&
+    (!rabbit || !h.at || isMorning(h.at) === isMorning(entry.at)));
+  addToPetList(name, "health", entry, replaces);
+  form.reset();
+  document.getElementById("moreSigns").open = false;
+});
+document.getElementById("weeklyForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = viewPet.value;
+  if (!configured || name === "all") return;
+  const form = e.target;
+  const date = todayString();
+  const entry = { date: date, by: myName() };
+  RABBIT_WEEKLY.forEach(q => { entry[q.key] = form.elements[q.key].value; });
+  addToPetList(name, "weekly", entry, (profileOf(name).weekly || []).filter(w => w.date === date));
+  const typed = Number(document.getElementById("weeklyKg").value);
+  const kg = inLb() ? Math.round(typed / 2.20462 * 1000) / 1000 : typed;
+  if (kg > 0) addToPetList(name, "weights", { date: date, kg: kg }, (profileOf(name).weights || []).filter(w => w.date === date));
+  form.reset();
 });
 
 // ---- Vet visit records: one database entry each, with up to 3 invoice or lab photos
@@ -2590,9 +2781,10 @@ document.getElementById("openEmergency").addEventListener("click", () => {
   const facts = [
     ["Vet", p.vet || "Not added yet"],
     ["Allergies", p.allergies || "None recorded"],
+    ["Conditions and as-needed meds", p.conditions],
     ["Medication today", meds.join("\n") || "None"],
     ["Microchip", p.microchip || (careOf(p.species).microchip ? "Not added yet" : "")],
-    ["Last health check", last ? FLAG_TEXT[healthFlag(last, p.species)][0] + ", " + niceDate(last.date, true) +
+    ["Last health check", last ? flagText(flagOf(name, last), p.species)[0] + ", " + niceDate(last.date, true) +
       (last.note ? ". " + last.note : "") : "None yet"],
     ["Behaviour", p.behaviour]
   ].filter(f => f[1]);

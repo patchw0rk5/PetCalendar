@@ -1882,6 +1882,7 @@ const PROFILE_FIELDS = [
   { key: "likes",     label: "Likes",                      hint: "e.g. Head scratches, cardboard boxes" },
   { key: "dislikes",  label: "Dislikes",                   hint: "e.g. Being picked up, loud noises" },
   { key: "allergies", label: "Allergies",                  hint: "e.g. None known" },
+  { key: "conditions", label: "Conditions and as-needed meds", hint: "e.g. Cataracts. Eye drops only if sore" },
   { key: "foods",     label: "Favourite foods",            hint: "e.g. Coriander, banana (as a treat)" },
   { key: "behaviour", label: "Behaviour",                  hint: "e.g. Shy with strangers, thumps when scared" },
   { key: "habits",    label: "Toilet and drinking habits", hint: "e.g. Litter trained, drinks from a bowl" },
@@ -2783,6 +2784,7 @@ document.getElementById("openEmergency").addEventListener("click", () => {
   const facts = [
     ["Vet", p.vet || "Not added yet"],
     ["Allergies", p.allergies || "None recorded"],
+    ["Conditions and as-needed meds", p.conditions],
     ["Medication today", meds.join("\n") || "None"],
     ["Microchip", p.microchip || (careOf(p.species).microchip ? "Not added yet" : "")],
     ["Last health check", last ? flagText(flagOf(name, last), p.species)[0] + ", " + niceDate(last.date, true) +

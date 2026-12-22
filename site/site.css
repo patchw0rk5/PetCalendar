@@ -97,7 +97,6 @@
   .dot.red { background: var(--danger); } .dot.amber { background: var(--warn); } .dot.green { background: #2f8f5b; }
   .flags strong { display: block; }
   .flags span { color: var(--muted); font-size: 0.9375rem; }
-  .story { margin-top: var(--s5); padding-left: var(--s4); border-left: 3px solid var(--highlight); color: var(--muted); }
 
   /* Features */
   .band { background: var(--card); }

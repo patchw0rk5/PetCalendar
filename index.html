@@ -238,7 +238,7 @@
   body:not(.sitterhome) .sitterhome-only,
   body.sitterhome main > :not(.topbar):not(#clientsView):not(#status), body.sitterhome .sheet-only, body.sitterhome .tabbar,
   body.sitterhome .fab, body.sitterhome .sitter-hide, body.sitterhome .owner-only,
-  body.sitter #leaveApp, body.sitterhome #leaveApp, body.sitter #settingsDot, body.sitterhome #settingsDot, body.sitter #accountBar, body.sitterhome #accountBar { display: none !important; }
+  body.sitter #leaveApp, body.sitterhome #leaveApp { display: none !important; }
   #sitterNote { color: var(--muted); font-size: var(--t-meta); margin: -4px 0 var(--s3); }
   .topbar a.icon-btn { color: var(--text); margin-left: -10px; }
   .topbar h1 .sub { display: block; font: 400 var(--t-meta) system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--muted); letter-spacing: 0; }
@@ -374,16 +374,13 @@
   /* App shell: one screen per tab, a bottom tab bar, and a slide-up sheet for adding */
   body { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px); }
   body.sitter { padding-bottom: 24px; }
-  body:not(.sitter):not(.guest) { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+  body:not(.sitter) { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
   /* The + Add button covers these, so their own add links and repeated titles go */
   #momentsCard > .card-head, #spendCard details.add-more:not([open]) > summary, #spendTitle { display: none; }
   .agenda .progress { color: var(--muted); font-size: var(--t-meta); }
   .agenda #monthList li { min-height: 56px; font-size: var(--t-body); line-height: 1.4; }
   body.sitter .tabbar, body.sitter .sitter-hide { display: none !important; }
   /* Signed out, or not on the list: view, tick Done and do health checks only */
-  body.guest .owner-only { display: none !important; }
-  .account-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .account-bar[hidden] { display: none; }
   body:not(.sitter)[data-tab="home"]     [data-tab]:not([data-tab~="home"]),
   body:not(.sitter)[data-tab="calendar"] [data-tab]:not([data-tab~="calendar"]),
   body:not(.sitter)[data-tab="info"]     [data-tab]:not([data-tab~="info"]),
@@ -430,13 +427,9 @@
   .gate-inner { max-width: 360px; margin: 0 auto; }
   .gate-logo svg { width: 100%; max-width: 320px; height: auto; display: block; margin: var(--s5) auto var(--s3); }
   .gate h1 { text-align: center; margin: 0 0 var(--s5); font-size: var(--t-title); }
-  .gate h2 { font-size: var(--t-section); margin: 0; }
   .gate-form { display: flex; flex-direction: column; gap: var(--s3); }
-  .gate-form label { font-size: var(--t-meta); }
-  .gate-form input { font-size: var(--t-body); min-height: 48px; padding: 0 var(--s3); border-radius: var(--r-s); }
   .gate-form .primary { align-self: stretch; min-height: 48px; font-weight: 600; margin-top: var(--s2); }
   .gate-form .link { align-self: center; min-height: 44px; }
-  .field-error { color: var(--danger-text); font-size: var(--t-meta); margin: 0; }
   body.gated main, body.gated .tabbar, body.gated .fab { display: none !important; }
   #leaveApp { margin: var(--s3) 0 0; padding-left: 0; }
 
@@ -531,7 +524,7 @@
   .sheet-actions button { min-height: 48px; border: 1px solid var(--border); border-radius: var(--r-m); background: var(--field); color: var(--accent); font-weight: 600; }
   .sheet-actions button.danger { color: var(--danger-text); }
   .row-open { flex: 1; min-width: 0; text-align: left; background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
-  body.guest .row-open, body.sitter .row-open { cursor: default; }
+  body.sitter .row-open { cursor: default; }
   .tap-edit { cursor: pointer; }
   .sign-out { display: block; width: 100%; min-height: 48px; margin: 24px 0 4px; border: 1px solid var(--border); border-radius: var(--r-m, 12px);
               background: var(--field); color: var(--danger-text); font-weight: 600; font-size: var(--t-body); }
@@ -594,21 +587,12 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
   <div class="gate-inner">
     <div class="gate-logo"><svg viewBox="0 0 360 156" fill="var(--card)" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="A dog, rabbit, cat, budgie, goldfish, isopod, guinea pig, hamster, chinchilla and terrapin together"><ellipse cx="74" cy="84" rx="11" ry="22" transform="rotate(18 74 84)"/><ellipse cx="130" cy="84" rx="11" ry="22" transform="rotate(-18 130 84)"/><circle cx="102" cy="84" r="27"/><ellipse cx="102" cy="100" rx="13" ry="10"/><path d="M97 96h10l-5 5z" fill="var(--accent)"/><ellipse cx="167" cy="50" rx="8" ry="27" transform="rotate(-10 167 50)"/><ellipse cx="195" cy="50" rx="8" ry="27" transform="rotate(10 195 50)"/><path d="M167 40v18M195 40v18" stroke="#f2b84b" stroke-width="4"/><circle cx="181" cy="92" r="25"/><path d="M178 97h6l-3 3zM181 100q-4 4-8 2M181 100q4 4 8 2"/><path d="M240 74l4-26 16 16zM284 74l-4-26-16 16z"/><circle cx="262" cy="86" r="26"/><path d="M258 94h8l-4 4z" fill="#f2b84b"/><path d="M262 98v3M238 92l12 2M238 100l12-2M286 92l-12 2M286 100l-12-2"/><path d="M251 84q3-3 6 0M267 84q3-3 6 0"/><path d="M12 104a26 26 0 1 0 40 0z"/><path d="M22 126c6-6 14-6 18 0c-4 6-12 6-18 0z" fill="#f2b84b"/><path d="M40 126l7-5v10z" fill="#f2b84b"/><path d="M18 112c8 2 20 2 28 0" stroke-width="1.6"/><path d="M62 146c0-20 34-20 34 0z"/><path d="M70 133v13M79 129v17M88 133v13"/><path d="M64 136q-4-7-9-7M64 140q-6-3-10 0"/><path d="M106 146c-2-28 50-30 50 0z"/><path d="M137 124q6-8 10 0" fill="#f2b84b"/><path d="M110 138q8-4 16 0" stroke="#f2b84b" stroke-width="4"/><circle cx="143" cy="134" r="2" fill="var(--accent)" stroke="none"/><path d="M153 140h2"/><circle cx="181" cy="128" r="17"/><circle cx="169" cy="113" r="5"/><circle cx="193" cy="113" r="5"/><ellipse cx="181" cy="137" rx="9" ry="6" fill="#f2b84b"/><path d="M179 129h4l-2 2z" fill="var(--accent)"/><path d="M206 146c-3-30 42-30 40 0z"/><circle cx="211" cy="116" r="9"/><circle cx="241" cy="116" r="9"/><path d="M223 134h6l-3 3zM210 134l10 1M210 140l10-2M242 134l-10 1M242 140l-10-2"/><path d="M256 146c2-26 46-26 48 0z"/><path d="M262 146l8-12h20l8 12M270 134l10-8 10 8"/><path d="M302 140c0-10 16-12 16-2c0 6-8 8-16 6z"/><g transform="translate(0 9)"><path d="M340 64c-10 0-16 10-12 22l-8 14 14-8c10 2 16-6 14-16z" fill="#f2b84b"/><circle cx="342" cy="66" r="9"/><path d="M350 66l6 3-6 3z" fill="#f2b84b"/><path d="M337 88v3M343 88v3"/></g><path d="M326 100h16M334 100v46M326 146h16"/><g fill="var(--accent)" stroke="none"><circle cx="92" cy="80" r="2.2"/><circle cx="112" cy="80" r="2.2"/><circle cx="172" cy="89" r="2.2"/><circle cx="190" cy="89" r="2.2"/><circle cx="175" cy="124" r="2"/><circle cx="187" cy="124" r="2"/><circle cx="220" cy="128" r="2"/><circle cx="232" cy="128" r="2"/><circle cx="312" cy="137" r="1.8"/><circle cx="344" cy="73" r="1.6"/><circle cx="33" cy="125" r="1.4"/></g><path d="M4 146h352" stroke-width="2"/></svg></div>
     <h1 id="signInTitle">Pawfully Prepared</h1>
-    <form id="signInForm" class="gate-form" novalidate>
-      <label>Email <input type="email" id="signInEmail" autocomplete="username" inputmode="email" placeholder="you@example.com"></label>
-      <label>Password <input type="password" id="signInPassword" autocomplete="current-password"></label>
-      <button class="primary" type="submit">Sign in</button>
-      <button type="button" class="link" id="forgotLink">Forgot password?</button>
-    </form>
-    <form id="resetForm" class="gate-form" novalidate hidden>
-      <h2>Reset your password</h2>
-      <p class="hint">Enter the email you signed up with. We'll send a link to set a new password.</p>
-      <label>Email <input type="email" id="resetEmail" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
-      <p class="field-error" id="resetError" role="alert" hidden></p>
-      <button class="primary" type="submit" id="sendReset">Send reset link</button>
-      <p class="hint" id="resetMsg" role="status"></p>
-      <button type="button" class="link" id="backToSignIn">Back to sign in</button>
-    </form>
+    <div class="gate-form">
+      <p class="hint" id="gateText" role="status">Checking your sign-in…</p>
+      <button class="primary" type="button" id="signIn" hidden>Sign in with Google</button>
+      <button class="primary" type="button" id="claim" hidden>Make me the owner</button>
+      <button type="button" class="link" id="switchAccount" hidden>Use a different account</button>
+    </div>
   </div>
 </section>
 
@@ -621,7 +605,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <select id="viewPet" class="pet-chip" aria-label="Show events for" hidden></select>
     <button type="button" class="icon-btn owner-only sitter-hide" id="addFab" aria-label="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" class="pet-pick sitter-hide" id="petPick" aria-haspopup="dialog"><span class="face" id="petPickFace"></span><span class="fdot" id="petPickDot" hidden></span></button>
-    <button type="button" class="icon-btn" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="fdot amber" id="settingsDot" hidden></span></button>
+    <button type="button" class="icon-btn" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 
   <p class="sitter-only" id="sitterNote">Shared by the owner. Tick a task when it's done so they can see.</p>
@@ -633,7 +617,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <details class="card fold" id="addClient">
       <summary><h2>Add a client</h2><span class="summary-line">Paste the care sheet link the owner sent you</span></summary>
       <form id="addClientForm">
-        <label class="full">Care sheet link<input id="clientLink" required autocomplete="off" placeholder="…/index.html?sitter=Mochi"></label>
+        <label class="full">Care sheet link<input id="clientLink" required autocomplete="off" placeholder="…/index.html?sitter=Mochi&amp;k=…"></label>
         <button class="primary" type="submit">Add client</button>
         <p class="hint full" id="clientMsg" role="status"></p>
       </form>
@@ -691,6 +675,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
           <summary aria-label="More actions for this pet">⋯</summary>
           <div class="menu">
             <button type="button" id="shareSitter" hidden>Share with a sitter</button>
+            <button type="button" id="stopSharing" hidden>Stop sharing with sitters</button>
             <button type="button" id="deletePet" class="danger" hidden>Delete pet…</button>
           </div>
         </details>
@@ -735,7 +720,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
       <button class="primary" type="submit" id="saveHealth">Save today's check</button>
     </form>
     </details>
-    <details class="add-more" id="weeklyMore" hidden><summary>+ Weekly check</summary>
+    <details class="add-more owner-only" id="weeklyMore" hidden><summary>+ Weekly check</summary>
     <form id="weeklyForm" class="health-form">
       <label>Weight (<span class="unit-sym">kg</span>, optional) <input type="number" id="weeklyKg" min="0.01" max="450" step="0.01" placeholder="Weigh in a box, then take off the box"></label>
       <div id="weeklyQs" class="health-qs"></div>
@@ -856,10 +841,6 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <h2 id="settingsTitle">Settings and help</h2>
     <button class="primary" type="button" id="closeSettings">Done</button>
   </div>
-  <div class="status account-bar" id="accountBar" hidden>
-    <span id="accountText"></span>
-    <button type="button" id="signIn" hidden>Sign in with Google</button>
-  </div>
   <h3 class="set-head">Appearance</h3>
   <div class="seg" id="themeSeg" role="radiogroup" aria-label="Appearance">
     <label><input type="radio" name="theme" value="device">Match device</label>
@@ -893,15 +874,14 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <label style="flex-direction:row; align-items:center; gap:8px; font-size:0.9rem; color:var(--text)">Done events on the calendar
       <select id="showDone"><option value="hide">Hide</option><option value="show">Show</option></select></label>
 
-    <h3 id="ownersHead">Who can edit</h3>
+    <h3 id="ownersHead">Who can open this</h3>
     <div id="ownersBox">
       <p id="ownersText" class="hint"></p>
       <ul id="ownersList"></ul>
-      <form id="ownerForm" class="weight-form" hidden>
+      <form id="ownerForm" class="weight-form">
         <label>Add someone by their Google email <input type="email" id="ownerEmail" required placeholder="e.g. partner@gmail.com"></label>
         <button type="submit">Add</button>
       </form>
-      <button type="button" id="signOut" hidden>Sign out</button>
     </div>
 
     <details class="help help-all"><summary>Help</summary>
@@ -962,9 +942,9 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     </ul></details>
 
     <details class="help"><summary>Sharing</summary><ul>
-      <li>With a pet chosen at the top, tap <strong>⋯</strong> then <strong>Share with a sitter</strong> to copy a link to a simple care sheet: that pet's profile, calendar and coming-up list, with Done boxes the sitter can tick.</li>
-      <li>Everyone with the link sees the same calendar, and changes show up for everyone within a moment.</li>
-      <li>Once you've signed in to protect the calendar, anyone else with the link can only view it, tick Done and do health checks. Only the people under Who can edit can change anything else.</li>
+      <li>Only the people under <strong>Who can open this</strong> can see and change the whole calendar. Add family there by their Google email. Changes show up for everyone within a moment.</li>
+      <li>With a pet chosen at the top, tap <strong>⋯</strong> then <strong>Share with a sitter</strong> to copy a private link to a simple care sheet: that pet's profile, calendar and coming-up list. The sitter can tick Done and save health checks, and nothing else.</li>
+      <li>Anyone who has the link can open it, so send it only to your sitter. <strong>Stop sharing with sitters</strong> in the same menu switches it off.</li>
     </ul></details>
     </details>
   </div>
@@ -1053,9 +1033,9 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, sendPasswordResetEmail }
+import { getAuth, GoogleAuthProvider, signInAnonymously, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField }
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -1103,6 +1083,8 @@ let petsCol = null;
 let momentsCol = null;
 let recordsCol = null;
 let householdDoc = null;
+let sharesDoc = null;
+let grantsCol = null;
 let auth = null;
 if (configured) {
   const app = initializeApp(firebaseConfig);
@@ -1116,6 +1098,8 @@ if (configured) {
   momentsCol = collection(db, "moments");
   recordsCol = collection(db, "records");
   householdDoc = doc(db, "config", "household");
+  sharesDoc = doc(db, "config", "shares");
+  grantsCol = collection(db, "grants");
 } else {
   showStatus("The shared calendar isn't connected yet. Add your Firebase details to index.html to turn it on.");
 }
@@ -1212,8 +1196,15 @@ function cleanDated(m) {
 const loadDocs = (snap, clean) => snap.docs.map(d => clean(Object.assign({}, d.data(), { id: d.id }))).filter(Boolean);
 
 let serverSeen = false;   // true once the database (not just this phone's copy) has answered
-if (configured) {
-  setTimeout(() => { const s = document.getElementById("loaderSlow"); if (s) s.hidden = false; }, 8000);
+let shares = null;        // the key in each shared pet's sitter link, by pet name; null until loaded
+let calendarOpen = false;
+if (configured) setTimeout(() => { const s = document.getElementById("loaderSlow"); if (s) s.hidden = false; }, 8000);
+else hideLoader();
+
+// Owners: the whole calendar
+function openCalendar() {
+  if (calendarOpen) return;
+  calendarOpen = true;
   onSnapshot(eventsCol, { includeMetadataChanges: true }, snap => {
     hideLoader();
     events = loadDocs(snap, cleanEvent);
@@ -1235,9 +1226,64 @@ if (configured) {
     refresh();
   }, onError);
 
+  onSnapshot(sharesDoc, snap => {
+    shares = snap.exists() ? (snap.data().keys || {}) : {};
+    render();
+  }, onError);
+
   // One-time move of events saved in this browser by the earlier version of the page.
   migrateLocalEvents();
-} else hideLoader();
+}
+
+// Sitters: one pet, opened with the key in its link. Resolves to true once the pet has loaded, or false if the link is off.
+const sitterData = {};   // pet name -> { events, pets }, or null once its link has stopped working
+function mergeSitterData() {
+  const open = Object.values(sitterData).filter(Boolean);
+  events = open.flatMap(d => d.events);
+  petDocs = open.flatMap(d => d.pets);
+  refresh();
+}
+function openSitterPet(name, key) {
+  return new Promise(async resolve => {
+    const lost = e => {
+      if (!["permission-denied", "auth/admin-restricted-operation", "auth/operation-not-allowed"].includes(e.code)) onError(e);
+      else {
+        console.error(e);
+        hideLoader();
+        sitterData[name] = null;
+        if (sitterPet) showStatus("This care sheet link doesn't work any more. Ask the owner for a new one.");
+        mergeSitterData();
+      }
+      resolve(false);
+    };
+    try {
+      await auth.authStateReady();
+      const user = auth.currentUser || (await signInAnonymously(auth)).user;
+      // Already accepted on this phone: skip the write, so the care sheet still opens without signal
+      const saved = sitterKeys()[name];
+      if (!saved || saved.key !== key || saved.uid !== user.uid) {
+        await setDoc(doc(grantsCol, user.uid), { keys: { [name]: key } }, { merge: true });
+      }
+      const data = { events: [], pets: [] };
+      onSnapshot(query(eventsCol, where("pet", "==", name)), { includeMetadataChanges: true }, snap => {
+        hideLoader();
+        data.events = loadDocs(snap, cleanEvent);
+        if (!snap.metadata.fromCache) {
+          serverSeen = true;
+          saveSitterKey(name, { key: key, uid: user.uid });
+        }
+        if (snap.metadata.fromCache && !data.events.length) return;
+        sitterData[name] = data;
+        mergeSitterData();
+        resolve(true);
+      }, lost);
+      onSnapshot(query(petsCol, where("name", "==", name)), snap => {
+        data.pets = snap.docs.map(d => cleanPet(d.data())).filter(Boolean);
+        mergeSitterData();
+      }, lost);
+    } catch (e) { lost(e); }
+  });
+}
 
 async function migrateLocalEvents() {
   try {
@@ -1314,8 +1360,8 @@ const OTHER_SPECIES = "__other__";
 
 const NEW_PET = "__new__";
 
-// Sitter view: a link like ?sitter=Mochi shows only Mochi's profile, calendar and coming-up list.
-// shortcut: anyone with the main link can still edit everything, so this is tidier, not private
+// Sitter view: a link like ?sitter=Mochi&k=… opens only Mochi's profile, calendar and coming-up list.
+// The key (k) is what the database checks. Once it has worked here, this phone remembers it.
 const sitterPet = new URLSearchParams(location.search).get("sitter");
 let savedPet = sitterPet !== null ? null : localStorage.getItem("petcalendar.pet");
 if (sitterPet !== null) document.getElementById("settingsTitle").textContent = "Settings";   // sitters get no owner help   // the pet chosen before the app was last closed
@@ -1343,17 +1389,12 @@ if (sitterHome) {
   document.getElementById("pageTitle").textContent = "My clients";
   document.getElementById("clientCards").after(document.getElementById("upcomingFold"));
 }
-const CLIENTS = "petcalendar.clients";
-function clients() {
-  try { const l = JSON.parse(localStorage.getItem(CLIENTS)); return Array.isArray(l) ? l.filter(n => typeof n === "string") : []; }
-  catch { return []; }
+const SITTER_KEYS = "petcalendar.sitterKeys";   // pet name -> { key, uid }
+function sitterKeys() {
+  try { return JSON.parse(localStorage.getItem(SITTER_KEYS)) || {}; } catch { return {}; }
 }
-function addClient(name) {
-  const l = clients();
-  if (!l.some(n => n.toLowerCase() === name.toLowerCase())) localStorage.setItem(CLIENTS, JSON.stringify(l.concat(name)));
-}
-function removeClient(name) {
-  localStorage.setItem(CLIENTS, JSON.stringify(clients().filter(n => n.toLowerCase() !== name.toLowerCase())));
+function saveSitterKey(name, value) {   // value undefined removes it
+  localStorage.setItem(SITTER_KEYS, JSON.stringify(Object.assign(sitterKeys(), { [name]: value })));
 }
 
 // 4. Dates are stored as text like "2026-11-18".
@@ -1607,7 +1648,7 @@ repeatSelect.addEventListener("change", updateRepeatFields);
 // A ⋯ menu from [label, onClick, danger?] items
 // Owners tap a moment, visit or spending row to edit or delete it (buttons and links inside keep their own job)
 function tapToEdit(el, fn) {
-  if (document.body.matches(".guest, .sitter")) return;
+  if (document.body.matches(".sitter")) return;
   el.classList.add("tap-edit");
   el.tabIndex = 0;
   el.addEventListener("click", e => { if (!e.target.closest("button, a, summary, input")) fn(); });
@@ -1645,10 +1686,7 @@ function render() {
   const firstWeekday = (new Date(year, month, 1).getDay() - weekStart() + 7) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const today = todayString();
-  const sitterMissing = sitterPet && pets.length && !pets.some(p => p.toLowerCase() === sitterPet.toLowerCase());
-  if (sitterMissing) showStatus("This care sheet link doesn't match a pet. Ask the owner for a new link.");
-  else if (sitterPet && pets.length) addClient(pets.find(p => p.toLowerCase() === sitterPet.toLowerCase()));
-  const shown = sitterMissing ? [] : events.filter(ev => viewPet.value === "all" || ev.pet.toLowerCase() === viewPet.value.toLowerCase());
+  const shown = events.filter(ev => viewPet.value === "all" || ev.pet.toLowerCase() === viewPet.value.toLowerCase());
   deletePetBtn.hidden = viewPet.value === "all";
 
   monthLabel.textContent = viewDate.toLocaleString("en-SG", { month: "long", year: "numeric" });
@@ -1717,7 +1755,7 @@ function render() {
     text.type = "button";
     text.className = "text row-open";
     text.textContent = (viewPet.value === "all" ? ev.pet + " · " : "") + type.label;
-    text.addEventListener("click", () => { if (!document.body.matches(".guest, .sitter")) startEdit(ev.id, ds); });
+    text.addEventListener("click", () => { if (!document.body.matches(".sitter")) startEdit(ev.id, ds); });
     const detail = [courseText(ev, ds) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
     if (detail && !isDone(ev, ds)) {
       const notes = document.createElement("div");
@@ -1756,7 +1794,7 @@ function renderClients() {
   box.innerHTML = "";
   const today = todayString();
   let due = 0, done = 0;
-  const list = clients();
+  const list = Object.keys(sitterKeys());
   list.forEach(saved => {
     const name = pets.find(p => p.toLowerCase() === saved.toLowerCase());
     const card = document.createElement("section");
@@ -1777,13 +1815,14 @@ function renderClients() {
     box.appendChild(card);
     if (!name) {
       face.textContent = Array.from(saved)[0].toUpperCase();
-      small.textContent = serverSeen ? "The owner has removed or renamed this pet. Ask them for a new link." : "Loading…";
-      if (serverSeen) {
+      const off = sitterData[saved] !== undefined;
+      small.textContent = off ? "This link doesn't work any more. Ask the owner for a new one." : "Loading…";
+      if (off) {
         const rm = document.createElement("button");
         rm.type = "button";
         rm.className = "link";
         rm.textContent = "Remove";
-        rm.addEventListener("click", () => { removeClient(saved); render(); });
+        rm.addEventListener("click", () => { saveSitterKey(saved); render(); });
         head.appendChild(rm);
       }
       return;
@@ -1857,16 +1896,16 @@ function renderClients() {
     : "Today: " + (due ? (done === due ? "all " + due + " tasks done" : done + " of " + due + " tasks done") : "nothing due") +
       " across " + list.length + (list.length === 1 ? " pet" : " pets");
 }
-document.getElementById("removeClientBtn").addEventListener("click", () => { removeClient(sitterPet); location.href = "?sitter"; });
-document.getElementById("addClientForm").addEventListener("submit", e => {
+document.getElementById("removeClientBtn").addEventListener("click", () => { saveSitterKey(sitterPet); location.href = "?sitter"; });
+document.getElementById("addClientForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const v = document.getElementById("clientLink").value.trim();
-  let want = v;
-  try { want = new URL(v).searchParams.get("sitter") || ""; } catch { /* not a link: treat it as the pet's name */ }
-  const name = pets.find(p => p.toLowerCase() === want.toLowerCase());
   const msg = document.getElementById("clientMsg");
-  if (!name) { msg.textContent = "That link doesn't match a pet. Ask the owner to send it again."; return; }
-  addClient(name);
+  let link = null;
+  try { link = new URL(document.getElementById("clientLink").value.trim()).searchParams; } catch { /* not a link */ }
+  const name = link && link.get("sitter"), key = link && link.get("k");
+  if (!name || !key) { msg.textContent = "Paste the whole link the owner sent you."; return; }
+  msg.textContent = "Opening…";
+  if (!await openSitterPet(name, key)) { msg.textContent = "That link doesn't work. Ask the owner for a new one."; return; }
   msg.textContent = name + " added.";
   e.target.reset();
   renderClients();
@@ -2227,7 +2266,8 @@ function renderProfile() {
   profileForm.hidden = !editing;
   profileView.hidden = editing;
   editProfileBtn.hidden = editing;
-  shareSitterBtn.hidden = editing;
+  shareSitterBtn.hidden = editing || !shares;
+  document.getElementById("stopSharing").hidden = editing || !shares || !shares[name];
   document.getElementById("petMore").hidden = editing;
   profilePhoto.src = p.photo || "";
   profilePhoto.alt = "Photo of " + name;
@@ -3184,7 +3224,16 @@ function sinceEvent(name, type) {
 
 const shareSitterBtn = document.getElementById("shareSitter");
 shareSitterBtn.addEventListener("click", async () => {
-  const link = location.origin + location.pathname + "?sitter=" + encodeURIComponent(viewPet.value);
+  const name = viewPet.value;
+  let key = shares[name];
+  if (!key) {
+    key = crypto.randomUUID();
+    setDoc(sharesDoc, { keys: { [name]: key } }, { merge: true }).catch(onError);
+  }
+  // A sitter's link finds events by the pet's exact name, so fix any older ones saved with different capitals
+  events.filter(ev => ev.pet !== name && ev.pet.toLowerCase() === name.toLowerCase())
+        .forEach(ev => updateDoc(doc(eventsCol, ev.id), { pet: name }).catch(onError));
+  const link = location.origin + location.pathname + "?sitter=" + encodeURIComponent(name) + "&k=" + key;
   try {
     await navigator.clipboard.writeText(link);
     shareSitterBtn.textContent = "Link copied";
@@ -3192,6 +3241,13 @@ shareSitterBtn.addEventListener("click", async () => {
   } catch {
     prompt("Copy this link for your sitter:", link);
   }
+});
+function stopSharing(name) {
+  if (shares && shares[name]) setDoc(sharesDoc, { keys: { [name]: deleteField() } }, { merge: true }).catch(onError);
+}
+document.getElementById("stopSharing").addEventListener("click", () => {
+  const name = viewPet.value;
+  if (confirm("Stop sharing " + name + "? Every sitter link you've sent for " + name + " will stop working.")) stopSharing(name);
 });
 
 editProfileBtn.addEventListener("click", () => {
@@ -3361,6 +3417,7 @@ deletePetBtn.addEventListener("click", () => {
   if (editingId && theirs.some(e => e.id === editingId)) exitEdit();
   theirs.forEach(e => deleteDoc(doc(eventsCol, e.id)).catch(onError));
   deleteDoc(doc(petsCol, petId(name))).catch(onError);
+  stopSharing(name);
   moments.filter(m => m.pet.toLowerCase() === name.toLowerCase())
          .forEach(m => deleteDoc(doc(momentsCol, m.id)).catch(onError));
   visits.forEach(r => deleteDoc(doc(recordsCol, r.id)).catch(onError));
@@ -3497,58 +3554,36 @@ document.getElementById("openSettings").addEventListener("click", () => settings
 document.getElementById("closeSettings").addEventListener("click", () => settingsSheet.close());
 settingsSheet.addEventListener("click", e => { if (e.target === settingsSheet) settingsSheet.close(); });
 
-// 7b. Accounts. Until someone signs in to protect the calendar, everyone can edit (as before).
-// After that, only emails on the household's owners list can edit; everyone else can view,
-// tick Done and do health checks. The database rules (firestore.rules) enforce the same thing.
+// 7b. Accounts. Only emails on the household's owners list can open the calendar; sitters open one pet
+// with its link. The database rules (firestore.rules) enforce the same thing.
 let currentUser = null;
-let owners = null;        // null until loaded; [] means nobody has claimed the calendar yet
-const accountBar = document.getElementById("accountBar");
-function isOwner() {
-  return !owners || !owners.length || (currentUser && owners.includes((currentUser.email || "").toLowerCase()));
+let owners = [];
+const byId = id => document.getElementById(id);
+// The sign-in page. message null closes it; buttons lists the ids to show
+function showGate(message, buttons = []) {
+  document.body.classList.toggle("gated", message !== null);
+  byId("signInPage").hidden = message === null;
+  if (message === null) return;
+  hideLoader();
+  byId("gateText").textContent = message;
+  ["signIn", "claim", "switchAccount"].forEach(id => { byId(id).hidden = !buttons.includes(id); });
 }
-function renderAccount() {
-  const claimed = owners && owners.length;
-  const owner = isOwner();
-  document.body.classList.toggle("guest", !owner && !sitterPet);
-  const text = document.getElementById("accountText");
-  const signInBtn = document.getElementById("signIn");
-  accountBar.hidden = !!(currentUser && owner && claimed) || owners === null;
-  document.getElementById("settingsDot").hidden = !(owners && !owners.length);
-  signInBtn.hidden = !!currentUser;
-  if (!claimed) {
-    text.textContent = currentUser ? "Signed in as " + currentUser.email + "." : "Anyone with the link can edit this calendar. Sign in to protect it.";
-    if (currentUser) {
-      const claim = document.createElement("button");
-      claim.type = "button";
-      claim.className = "primary";
-      claim.textContent = "Make me the owner";
-      claim.addEventListener("click", () =>
-        setDoc(householdDoc, { owners: [currentUser.email.toLowerCase()] }).catch(onError));
-      text.append(" ", claim);
-    }
-  } else if (!currentUser) {
-    text.textContent = "View only. You can tick Done and do health checks.";
-  } else if (!owner) {
-    text.textContent = currentUser.email + " can view only. Ask an owner to add you under Who can edit.";
-  }
-  // Who can edit, in About
-  // Unclaimed: the account bar at the top already says anyone can edit
-  document.getElementById("ownersHead").hidden = document.getElementById("ownersBox").hidden = !claimed;
-  document.getElementById("ownersText").textContent = "These accounts can edit. Others can view and tick Done.";
-  const ul = document.getElementById("ownersList");
+function renderOwners() {
+  byId("ownersText").textContent = "Only these accounts can open this calendar. Sitters see just the pets you share with them.";
+  const ul = byId("ownersList");
   ul.innerHTML = "";
-  (owners || []).forEach(email => {
+  owners.forEach(email => {
     const li = document.createElement("li");
     const span = document.createElement("span");
     span.className = "text";
-    span.textContent = email + (currentUser && email === currentUser.email.toLowerCase() ? " (you)" : "");
+    span.textContent = email + (email === currentUser.email.toLowerCase() ? " (you)" : "");
     li.appendChild(span);
-    if (owner && owners.length > 1) {
+    if (owners.length > 1) {
       const rm = document.createElement("button");
       rm.type = "button";
       rm.textContent = "Remove";
       rm.addEventListener("click", () => {
-        if (confirm("Remove " + email + "? They'll only be able to view.")) {
+        if (confirm("Remove " + email + "? They won't be able to open this calendar.")) {
           setDoc(householdDoc, { owners: owners.filter(e => e !== email) }).catch(onError);
         }
       });
@@ -3556,24 +3591,49 @@ function renderAccount() {
     }
     ul.appendChild(li);
   });
-  document.getElementById("ownerForm").hidden = !(claimed && owner && currentUser);
-  document.getElementById("signOut").hidden = !currentUser;
 }
-if (configured) {
-  onAuthStateChanged(auth, u => { currentUser = u; renderAccount(); });
-  getRedirectResult(auth).catch(onError);
-  onSnapshot(householdDoc, snap => {
-    owners = snap.exists() ? (snap.data().owners || []) : [];
-    renderAccount();
-  }, onError);
+const gateError = e => {
+  console.error(e);
+  showGate("That didn't work (" + (e.code || e.message) + "). Check your connection and try again.", currentUser ? ["claim", "switchAccount"] : ["signIn"]);
+};
+let stopHousehold = null, claiming = false;
+if (configured && sitterPet === null) {
+  showGate("Checking your sign-in…");
+  getRedirectResult(auth).catch(gateError);
+  onAuthStateChanged(auth, u => {
+    if (stopHousehold) stopHousehold();
+    stopHousehold = null;
+    currentUser = u && !u.isAnonymous ? u : null;
+    if (!currentUser) return showGate("Sign in to see your pets.", ["signIn"]);
+    const notOwner = () => showGate(currentUser.email + " can't open this calendar. Ask its owner to add you under Who can open this.", ["switchAccount"]);
+    stopHousehold = onSnapshot(householdDoc, { includeMetadataChanges: true }, snap => {
+      if (snap.exists()) {
+        if (claiming && snap.metadata.hasPendingWrites) return;   // the database refuses to load anything until it has the claim
+        owners = arr(snap.data().owners);
+        if (!owners.includes(currentUser.email.toLowerCase())) return notOwner();
+        showGate(null);
+        renderOwners();
+        openCalendar();
+      } else if (snap.metadata.fromCache) showGate("You're offline. Connect to the internet to open your calendar.", ["switchAccount"]);
+      else showGate("Nobody owns this calendar yet. Claim it so only you, and people you add, can open it.", ["claim", "switchAccount"]);
+    }, e => e.code === "permission-denied" ? notOwner() : gateError(e));
+  });
 }
-document.getElementById("signIn").addEventListener("click", () => {
-  const provider = new GoogleAuthProvider();
-  // Home-screen apps on iPhone can't open pop-ups, so they go to Google's page and come back
-  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  (standalone ? signInWithRedirect(auth, provider) : signInWithPopup(auth, provider)).catch(onError);
+byId("claim").addEventListener("click", () => {
+  claiming = true;
+  setDoc(householdDoc, { owners: [currentUser.email.toLowerCase()] }).catch(gateError);
 });
-document.getElementById("signOut").addEventListener("click", () => signOut(auth));
+byId("signIn").addEventListener("click", () => {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  // Pop-ups can be blocked in home-screen apps, so those fall back to Google's page and come back
+  signInWithPopup(auth, provider)
+    .catch(e => e.code === "auth/popup-blocked" ? signInWithRedirect(auth, provider) : Promise.reject(e))
+    .catch(gateError);
+});
+// Reloading clears the last account's pets from the page
+const leave = () => signOut(auth).then(() => { location.hash = ""; location.reload(); }).catch(onError);
+byId("switchAccount").addEventListener("click", leave);
 document.getElementById("ownerForm").addEventListener("submit", e => {
   e.preventDefault();
   const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
@@ -3591,8 +3651,6 @@ function showTab() {
   const raw = location.hash.slice(1);
   if (OLD_TABS[raw]) { history.replaceState(null, "", "#" + OLD_TABS[raw]); return showTab(); }
   let [first, sub] = raw.split("/");
-  const guest = document.body.classList.contains("guest");
-  if (guest && (first === "moments" || first === "finances")) first = "calendar";
   const tab = TAB_TITLES[first] ? first : "home";
   document.body.dataset.sub = tab === "info" ? (sub === "health" ? "health" : "info") : "";
   document.querySelectorAll(".subtabs [data-sub-go]").forEach(b => {
@@ -3656,66 +3714,23 @@ document.getElementById("addFab").addEventListener("click", () => {
   if (document.body.dataset.tab === "calendar") dateInput.value = selDay;
 });
 
-// Sign-in page. shortcut: any email and password (or none) signs in, because password accounts
-// aren't switched on in Firebase yet; swap in signInWithEmailAndPassword when they are.
-const SIGNED_IN = "petcalendar.signedIn";
-function showGate(on) {
-  document.body.classList.toggle("gated", on);
-  document.getElementById("signInPage").hidden = !on;
-}
-document.getElementById("signInForm").addEventListener("submit", e => {
-  e.preventDefault();
-  localStorage.setItem(SIGNED_IN, "1");
-  showGate(false);
-  history.replaceState(null, "", "#home");
-  showTab();
-});
-const pwResetForm = document.getElementById("resetForm"), signInForm = document.getElementById("signInForm");
-const resetEmail = document.getElementById("resetEmail"), resetError = document.getElementById("resetError");
-const RESET_SENT = email => "If " + email + " has an account, a reset link is on its way. Check your inbox and spam folder.";
-document.getElementById("forgotLink").addEventListener("click", () => {
-  resetEmail.value = document.getElementById("signInEmail").value;
-  document.getElementById("resetMsg").textContent = "";
-  signInForm.hidden = true; pwResetForm.hidden = false; resetEmail.focus();
-});
-document.getElementById("backToSignIn").addEventListener("click", () => { pwResetForm.hidden = true; signInForm.hidden = false; });
-const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-resetEmail.addEventListener("blur", () => {
-  const bad = !!resetEmail.value.trim() && !emailOk(resetEmail.value.trim());
-  resetError.textContent = bad ? "Enter an email like you@example.com." : ""; resetError.hidden = !bad;
-});
-resetEmail.addEventListener("input", () => { resetError.hidden = true; });
-pwResetForm.addEventListener("submit", async e => {
-  e.preventDefault();
-  const email = resetEmail.value.trim(), msg = document.getElementById("resetMsg");
-  if (!emailOk(email)) { resetError.textContent = "Enter the email you signed up with."; resetError.hidden = false; return; }
-  const btn = document.getElementById("sendReset");
-  btn.disabled = true; btn.textContent = "Sending…";
-  try {
-    if (!auth) throw { code: "offline" };
-    await sendPasswordResetEmail(auth, email);
-    msg.textContent = RESET_SENT(email);
-  } catch (err) {
-    const code = (err && err.code) || "";
-    console.error("Password reset failed:", code, err);
-    // Same answer whether or not the email has an account, so the page can't be used to find accounts
-    msg.textContent = code === "auth/user-not-found" ? RESET_SENT(email)
-      : ["auth/operation-not-allowed", "auth/configuration-not-found", "auth/permission-denied-on-the-service."].includes(code)
-      ? "Password reset isn't switched on for this calendar yet."
-      : "The link couldn't be sent. Check your connection and try again.";
-  } finally { btn.disabled = false; btn.textContent = "Send reset link"; }
-});
-document.getElementById("leaveApp").addEventListener("click", () => {
-  if (!confirm("Are you sure you want to sign out? You'll need to sign in again to see your pets.")) return;
-  localStorage.removeItem(SIGNED_IN);
-  document.getElementById("settingsSheet").close();
-  history.replaceState(null, "", "#home");
-  signInForm.reset(); pwResetForm.hidden = true; signInForm.hidden = false;
-  showGate(true);
-  window.scrollTo(0, 0);
+byId("leaveApp").addEventListener("click", () => {
+  if (confirm("Are you sure you want to sign out? You'll need to sign in again to see your pets.")) leave();
 });
 showTab();
-if (sitterPet === null) showGate(!localStorage.getItem(SIGNED_IN));
+if (configured && sitterPet) {
+  const key = new URLSearchParams(location.search).get("k") || (sitterKeys()[sitterPet] || {}).key;
+  if (key) openSitterPet(sitterPet, key);
+  else {
+    hideLoader();
+    showStatus("This is an old care sheet link. Ask the owner to send you a new one.");
+  }
+}
+if (configured && sitterHome) {
+  const saved = Object.entries(sitterKeys());
+  if (!saved.length) hideLoader();
+  saved.forEach(([name, v]) => openSitterPet(name, v.key));
+}
 
 // Offline and home-screen support (skipped when the page is opened as a file)
 if ("serviceWorker" in navigator && location.protocol === "https:") {

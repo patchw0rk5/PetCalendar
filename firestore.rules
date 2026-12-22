@@ -31,6 +31,50 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
 
+    // ---- Households: each owner's own space (households/{hid}/...; lab-households for the lab copy)
+    // The calendar from before households (the collections below) is copied into the household "main".
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function hPath(root, hid) {
+      return /databases/$(database)/documents/$(root)/$(hid);
+    }
+    function isMember(root, hid) {
+      return verified() && email() in get(hPath(root, hid)).data.owners;
+    }
+    // Pets in this household that this visitor holds a current sitter key for
+    function hSitterPets(root, hid) {
+      return get(/databases/$(database)/documents/$(root)/$(hid)/grants/$(request.auth.uid)).data.keys
+        .diff(get(/databases/$(database)/documents/$(root)/$(hid)/config/shares).data.keys).unchangedKeys();
+    }
+
+    match /{root}/{hid} {
+      // Owners find their household by asking for the ones that list their email
+      allow get, list: if root in ['households', 'lab-households'] && verified() && email() in resource.data.owners;
+      // A new owner starts with just themselves; the old calendar's owners move in together
+      allow create: if root in ['households', 'lab-households'] && verified() && request.resource.data.owners is list
+        && ((hid != 'main' && request.resource.data.owners == [email()])
+            || (hid == 'main' && isOwner(root == 'households' ? '' : 'lab-')
+                && request.resource.data.owners == get(docPath(root == 'households' ? '' : 'lab-', 'config', 'household')).data.owners));
+      allow update: if root in ['households', 'lab-households'] && isMember(root, hid)
+        && request.resource.data.owners is list && request.resource.data.owners.size() > 0;
+
+      match /config/shares {
+        allow read, write: if isMember(root, hid);
+      }
+      match /grants/{uid} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+      match /{col}/{id} {
+        allow read, write: if col in ['events', 'pets', 'moments', 'records'] && isMember(root, hid);
+        allow read: if col == 'events' && resource.data.pet in hSitterPets(root, hid);
+        allow read: if col == 'pets' && resource.data.name in hSitterPets(root, hid);
+        allow update: if col == 'events' && onlyChanges(['done', 'doneBy']) && resource.data.pet in hSitterPets(root, hid);
+        allow update: if col == 'pets' && onlyChanges(['health']) && resource.data.name in hSitterPets(root, hid);
+      }
+    }
+
+    // ---- The shared calendar from before households, kept until its data is copied and checked
     match /{col}/household {
       // Anyone can see that nobody has claimed it yet, but only owners can see who the owners are
       allow get: if col in ['config', 'lab-config'] && (resource == null || isOwner(prefixOf(col)));

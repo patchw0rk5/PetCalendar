@@ -884,6 +884,10 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
       </form>
     </div>
 
+    <h3>Backup</h3>
+    <button type="button" id="downloadData">Download my data</button>
+    <p class="hint" id="backupMsg" role="status">Saves your pets, events, vet records, moments and photos in one file. Keep it somewhere private.</p>
+
     <details class="help help-all"><summary>Help</summary>
     <div class="legend" id="legend"></div>
     <details class="help"><summary>Your pets</summary><ul>
@@ -1035,7 +1039,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInAnonymously, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField }
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -1209,7 +1213,7 @@ function openCalendar() {
     hideLoader();
     events = loadDocs(snap, cleanEvent);
     serverSeen = serverSeen || !snap.metadata.fromCache;
-    showStatus(serverSeen || events.length ? "" : "You're offline, so your pets can't load yet. They'll appear once you're connected.");
+    showStatus(serverSeen || events.length ? "" : notLoaded("You're offline, so your pets can't load yet. They'll appear once you're connected."));
     refresh();
   }, onError);
   // shortcut: loads every moment with its photos; page by pet if albums grow past a few hundred
@@ -2103,7 +2107,10 @@ function downloadCalendarFile(ev) {
   saveIcs(lines, (ev.pet + "-" + type.label).replace(/[^A-Za-z0-9-]+/g, "-") + ".ics");
 }
 function saveIcs(lines, filename) {
-  const blob = new Blob([lines.map(foldLine).join("\r\n") + "\r\n"], { type: "text/calendar" });
+  saveFile(lines.map(foldLine).join("\r\n") + "\r\n", "text/calendar", filename);
+}
+function saveFile(text, type, filename) {
+  const blob = new Blob([text], { type: type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -3596,6 +3603,9 @@ const gateError = e => {
   console.error(e);
   showGate("That didn't work (" + (e.code || e.message) + "). Check your connection and try again.", currentUser ? ["claim", "switchAccount"] : ["signIn"]);
 };
+// Another tab running an older version of the app can block this one while the phone is online
+const notLoaded = offline => navigator.onLine
+  ? "Still connecting. If this doesn't change, close any other tabs or windows with this app open, then reload." : offline;
 let stopHousehold = null, claiming = false;
 if (configured && sitterPet === null) {
   showGate("Checking your sign-in…");
@@ -3614,7 +3624,7 @@ if (configured && sitterPet === null) {
         showGate(null);
         renderOwners();
         openCalendar();
-      } else if (snap.metadata.fromCache) showGate("You're offline. Connect to the internet to open your calendar.", ["switchAccount"]);
+      } else if (snap.metadata.fromCache) showGate(notLoaded("You're offline. Connect to the internet to open your calendar."), ["switchAccount"]);
       else showGate("Nobody owns this calendar yet. Claim it so only you, and people you add, can open it.", ["claim", "switchAccount"]);
     }, e => e.code === "permission-denied" ? notOwner() : gateError(e));
   });
@@ -3714,6 +3724,25 @@ document.getElementById("addFab").addEventListener("click", () => {
   if (document.body.dataset.tab === "calendar") dateInput.value = selDay;
 });
 
+// Straight from the database, so the file is never a partial or out-of-date copy, and keeps entries the app skips as damaged
+byId("downloadData").addEventListener("click", async e => {
+  const btn = e.currentTarget, msg = byId("backupMsg");
+  btn.disabled = true;
+  msg.textContent = "Collecting your data…";
+  try {
+    const cols = { pets: petsCol, events: eventsCol, records: recordsCol, moments: momentsCol };
+    const data = { app: "Pawfully Prepared", saved: new Date().toISOString() };
+    await Promise.all(Object.keys(cols).map(async k => {
+      data[k] = (await getDocsFromServer(cols[k])).docs.map(d => ({ id: d.id, data: d.data() }));
+    }));
+    saveFile(JSON.stringify(data, null, 1), "application/json", "pawfully-prepared-backup-" + todayString() + ".json");
+    const n = (k, one) => data[k].length + " " + one + (data[k].length === 1 ? "" : "s");
+    msg.textContent = "Backup ready: " + [n("pets", "pet"), n("events", "event"), n("records", "vet record"), n("moments", "moment")].join(", ") + ". Check it's in your downloads.";
+  } catch (err) {
+    console.error(err);
+    msg.textContent = "Couldn't make the backup. Check your connection and try again.";
+  } finally { btn.disabled = false; }
+});
 byId("leaveApp").addEventListener("click", () => {
   if (confirm("Are you sure you want to sign out? You'll need to sign in again to see your pets.")) leave();
 });

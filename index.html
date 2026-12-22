@@ -271,7 +271,7 @@
                    font-size: 1.1rem; background: var(--card); border: 1px solid var(--border); overflow: hidden; }
   .pet-btn .fdot { position: absolute; top: 0; right: 6px; width: 11px; height: 11px; box-shadow: 0 0 0 2px var(--bg); }
   .pet-btn img { width: 100%; height: 100%; object-fit: cover; }
-  body[data-all-pets="true"][data-tab="finances"] #addFab, body[data-all-pets="true"][data-tab="info"] #addFab { display: none; }
+  body[data-all-pets="true"][data-tab="info"] #addFab { display: none; }
   #petSheet .pet-row { flex-wrap: wrap; gap: 14px 10px; overflow: visible; padding: 8px 0; }
   .pet-pick { position: relative; flex: none; width: 44px; height: 44px; padding: 0; border: none; background: none; border-radius: 50%; }
   .pet-pick .face { width: 36px; height: 36px; margin: 4px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
@@ -376,7 +376,7 @@
   body.sitter { padding-bottom: 24px; }
   body:not(.sitter) { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
   /* The + Add button covers these, so their own add links and repeated titles go */
-  #momentsCard > .card-head, #spendCard details.add-more:not([open]) > summary, #spendTitle { display: none; }
+  #momentsCard > .card-head, #spendTitle { display: none; }
   .agenda .progress { color: var(--muted); font-size: var(--t-meta); }
   .agenda #monthList li { min-height: 56px; font-size: var(--t-body); line-height: 1.4; }
   body.sitter .tabbar, body.sitter .sitter-hide { display: none !important; }
@@ -525,6 +525,7 @@
   .sheet-actions button.danger { color: var(--danger-text); }
   .row-open { flex: 1; min-width: 0; text-align: left; background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
   body.sitter .row-open { cursor: default; }
+  #spendCats[open] { margin-bottom: var(--s5); }
   .tap-edit { cursor: pointer; }
   .sign-out { display: block; width: 100%; min-height: 48px; margin: 24px 0 4px; border: 1px solid var(--border); border-radius: var(--r-m, 12px);
               background: var(--field); color: var(--danger-text); font-weight: 600; font-size: var(--t-body); }
@@ -760,16 +761,9 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <h2 id="spendTitle">Spending</h2>
     <p class="weight-now" id="spendMonth"></p>
     <p class="weight-change" id="spendYear"></p>
+    <details class="add-more" id="spendCats" hidden><summary>This year by type</summary><ul id="spendCatList"></ul></details>
     <ul id="spendList"></ul>
-    <details class="add-more"><summary>+ Add spending</summary>
-    <form class="weight-form" id="spendForm">
-      <label>Date <input type="date" id="spendDate" required></label>
-      <label>Amount (<span class="cur-sym">S$</span>) <input type="number" id="spendAmount" min="0.01" max="100000" step="0.01" required placeholder="e.g. 45.50"></label>
-      <label>Type <select id="spendCat"></select></label>
-      <label>What for (optional) <input id="spendNote" maxlength="60" placeholder="e.g. Hay, 2 kg"></label>
-      <button class="primary" type="submit">Add spending</button>
-    </form>
-    </details>
+    <button type="button" class="link" id="spendMore" hidden></button>
   </section>
 
   <dialog class="sheet owner-only" id="formCard" aria-labelledby="formTitle">
@@ -938,6 +932,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 
     <details class="help"><summary>Weight and spending</summary><ul>
       <li>With a pet chosen at the top, log their weight to see the trend, and log vet bills, food and supplies to see this month's and this year's spending.</li>
+      <li>Tap a spending entry to edit or delete it. Shared costs can be split between all pets, and costs like insurance can repeat monthly or yearly.</li>
     </ul></details>
 
     <details class="help"><summary>Use it like an app</summary><ul>
@@ -997,7 +992,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <label class="full">Medicine given (optional)
       <input id="visitMeds" maxlength="120" placeholder="e.g. Metacam 0.3 ml daily for 5 days">
     </label>
-    <label>Cost in <span class="cur-sym">S$</span> (optional) <input type="number" id="visitCost" min="0" max="100000" step="0.01" placeholder="e.g. 120"></label>
+    <label><span>Cost in <span class="cur-sym">S$</span> (optional)</span> <input type="number" id="visitCost" min="0" max="100000" step="0.01" placeholder="e.g. 120"></label>
     <div class="full">
       <label>Invoice or lab result photos (up to 3)
         <input type="file" id="visitFiles" accept="image/*" multiple>
@@ -1006,6 +1001,31 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     </div>
   </form>
   <button type="button" class="sign-out" id="deleteVisit" hidden>Delete visit</button>
+</dialog>
+
+<dialog class="sheet owner-only" id="spendSheet" aria-labelledby="spendSheetTitle">
+  <div class="sheet-head">
+    <button type="button" class="link" id="cancelSpend">Cancel</button>
+    <h2 id="spendSheetTitle">Add spending</h2>
+    <button class="primary" type="submit" form="spendForm">Save</button>
+  </div>
+  <form id="spendForm">
+    <label><span>Amount (<span class="cur-sym">S$</span>)</span> <input type="number" id="spendAmount" min="0.01" max="100000" step="0.01" required placeholder="e.g. 45.50"></label>
+    <label>Type <select id="spendCat"></select></label>
+    <label>Pet <select id="spendPet" required></select></label>
+    <label>Date <input type="date" id="spendDate" required></label>
+    <label>What for (optional) <input id="spendNote" maxlength="60" placeholder="e.g. Hay, 2 kg"></label>
+    <label>Repeat
+      <select id="spendRepeat">
+        <option value="">Does not repeat</option>
+        <option value="monthly">Monthly</option>
+        <option value="yearly">Yearly</option>
+      </select>
+    </label>
+    <label id="spendUntilLabel" hidden>Repeat until (optional) <input type="date" id="spendUntil"></label>
+    <p class="hint full" id="spendRepeatHint" hidden>Saving changes every repeat. If the price changed, set an end date here and add a new one.</p>
+  </form>
+  <button type="button" class="sign-out" id="deleteSpend" hidden>Delete spending</button>
 </dialog>
 
 <dialog class="emergency" id="emergencySheet" aria-labelledby="emergencyName">
@@ -2996,7 +3016,7 @@ function drawVisitPreview() {
   visitFiles.disabled = visitDraft.photos.length >= 3;
 }
 function openVisit(start) {
-  visitDraft = { id: start.id || null, eventId: start.eventId || "", photos: (start.photos || []).slice(), date: start.date || "" };
+  visitDraft = { id: start.id || null, eventId: start.eventId || "", photos: (start.photos || []).slice(), date: start.date || "", cost: start.cost || 0 };
   document.getElementById("deleteVisit").hidden = !start.id;
   const sel = document.getElementById("visitPet");
   sel.innerHTML = "";
@@ -3011,8 +3031,9 @@ function openVisit(start) {
 }
 document.getElementById("cancelVisit").addEventListener("click", () => visitSheet.close());
 document.getElementById("deleteVisit").addEventListener("click", () => {
-  if (!confirm("Delete the vet visit on " + niceDate(visitDraft.date, true) + "? This is deleted for everyone.")) return;
+  if (!confirm("Delete the vet visit on " + niceDate(visitDraft.date, true) + " and its cost in Spending? This is deleted for everyone.")) return;
   deleteDoc(doc(recordsCol, visitDraft.id)).catch(onError);
+  spendEntries("visit-" + visitDraft.id).forEach(o => removeFromPetList(o.pet, "expenses", o.saved));
   visitSheet.close();
 });
 visitSheet.addEventListener("click", e => { if (e.target === visitSheet) visitSheet.close(); });
@@ -3045,10 +3066,12 @@ document.getElementById("visitForm").addEventListener("submit", async e => {
     eventId: visitDraft.eventId,
     photos: photos
   };
-  const isNew = !visitDraft.id;
   const id = visitDraft.id || (Date.now() + "-" + Math.random().toString(36).slice(2, 7));
   setDoc(doc(recordsCol, id), data).catch(onError);
-  if (isNew && cost > 0) {
+  // Keep the visit's cost in Spending in step. If its entry was deleted there, only a new cost brings it back
+  const old = spendEntries("visit-" + id);
+  old.forEach(o => removeFromPetList(o.pet, "expenses", o.saved));
+  if (cost > 0 && (old.length || cost !== visitDraft.cost)) {
     addToPetList(data.pet, "expenses", {
       id: "visit-" + id, date: data.date, amount: cost, cat: "Vet", note: data.clinic || data.reason });
   }
@@ -3164,14 +3187,35 @@ function openEmergency(name) {
 document.getElementById("closeEmergency").addEventListener("click", () => emergencySheet.close());
 emergencySheet.addEventListener("click", e => { if (e.target === emergencySheet) emergencySheet.close(); });
 
-// Spending, saved on the pet as a list of { id, date, amount, cat, note }
-const SPEND_CATS = ["Food", "Vet", "Medication", "Grooming", "Supplies", "Insurance", "Other"];
+// Spending, saved on the pet as a list of { id, date, amount, cat, note, repeat?, until?, split? }.
+// A cost split between pets is one entry per pet, each with its share, the same id and split: true.
+// Repeats are worked out when shown, never saved.
+const SPEND_CATS = ["Food", "Vet", "Medication", "Grooming", "Supplies", "Toys", "Boarding & sitting", "Training", "Insurance", "Licence & fees", "Other"];
 const spendCat = document.getElementById("spendCat");
 SPEND_CATS.forEach(c => spendCat.appendChild(new Option(c, c)));
-document.getElementById("spendDate").value = todayString();
 // Amounts are saved as plain numbers; the currency is a display choice on this device
 const CUR_SYM = { SGD: "S$", MYR: "RM", USD: "US$", AUD: "A$", GBP: "£", EUR: "€" };
 const money = n => (CUR_SYM[localStorage.getItem("petcalendar.currency")] || "S$") + n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// Every pet's saved copy of one entry (several when it's split)
+const spendEntries = id => petDocs.flatMap(p => (p.expenses || []).filter(x => x.id === id).map(saved => ({ pet: p.name, saved: saved })));
+// An entry plus its repeats up to today. A cost on the 31st falls on the last day of shorter months.
+function spendDates(x) {
+  const rows = [x];
+  const step = { monthly: 1, yearly: 12 }[x.repeat];
+  if (!step) return rows;
+  const today = todayString();
+  const end = isDay(x.until) && x.until < today ? x.until : today;
+  const [y, m, d] = x.date.split("-").map(Number);
+  for (let n = m - 1 + step; ; n += step) {
+    const yy = y + Math.floor(n / 12), mm = n % 12 + 1;
+    const ds = [String(yy).padStart(4, "0"), String(mm).padStart(2, "0"), String(Math.min(d, new Date(yy, mm, 0).getDate())).padStart(2, "0")].join("-");
+    if (ds > end) return rows;
+    rows.push(Object.assign({}, x, { date: ds }));
+  }
+}
+let spendShowAll = false;
+document.getElementById("spendMore").addEventListener("click", () => { spendShowAll = !spendShowAll; renderSpending(); });
 
 function renderSpending() {
   const name = viewPet.value;
@@ -3179,35 +3223,102 @@ function renderSpending() {
   card.hidden = !name;
   if (card.hidden) return;
   const all = name === "all";
-  // With "All pets", add up every pet's spending; each entry remembers its pet
-  const list = (all ? petDocs : [profileOf(name)]).flatMap(p => (p.expenses || []).map(x => Object.assign({ pet: p.name }, x)))
-    .sort((a, b) => b.date.localeCompare(a.date));
-  card.querySelector("details.add-more").hidden = all;
+  // With "All pets", add up every pet's spending; a split cost shows once, with its shares added back together
+  let entries = (all ? petDocs : [profileOf(name)]).flatMap(p => (p.expenses || []).map(x => Object.assign({ pet: p.name }, x)));
+  if (all) {
+    const splits = new Map();
+    entries = entries.filter(x => {
+      if (!x.split) return true;
+      const first = splits.get(x.id);
+      if (first) { first.amount = Math.round((first.amount + x.amount) * 100) / 100; first.pet = "Split"; return false; }
+      splits.set(x.id, x);
+      return true;
+    });
+  }
+  const list = entries.flatMap(spendDates).sort((a, b) => b.date.localeCompare(a.date));
   const today = todayString();
-  const sum = prefix => list.filter(x => x.date.startsWith(prefix)).reduce((t, x) => t + x.amount, 0);
+  const sum = rows => rows.reduce((t, x) => t + x.amount, 0);
+  const year = list.filter(x => x.date.startsWith(today.slice(0, 4)));
   document.getElementById("spendTitle").textContent = "Spending";
-  document.getElementById("spendMonth").textContent = money(sum(today.slice(0, 7))) + " this month";
+  document.getElementById("spendMonth").textContent = money(sum(list.filter(x => x.date.startsWith(today.slice(0, 7))))) + " this month";
   document.getElementById("spendYear").textContent = list.length
-    ? money(sum(today.slice(0, 4))) + " this year"
-    : all ? "Nothing logged yet. Choose a pet above to add spending." : "Nothing logged yet. Add vet bills, food and supplies to see where the money goes.";
-  const ul = document.getElementById("spendList");
-  ul.innerHTML = "";
-  list.slice(0, 5).forEach(x => {
+    ? money(sum(year)) + " this year"
+    : "Nothing logged yet. Add vet bills, food and supplies to see where the money goes.";
+  const row = (ul, label, amount) => {
     const li = document.createElement("li");
     const text = document.createElement("span");
     text.className = "text";
-    text.textContent = (all ? x.pet + " · " : "") + niceDate(x.date) + " · " + x.cat + (x.note ? " · " + x.note : "");
+    text.textContent = label;
     const amt = document.createElement("strong");
-    amt.textContent = money(x.amount);
-    tapToEdit(li, () => {
-      if (!confirm("Delete " + money(x.amount) + " for " + x.cat.toLowerCase() + " on " + niceDate(x.date, true) + "?")) return;
-      const saved = (profileOf(x.pet).expenses || []).find(y => y.id === x.id);
-      if (saved) removeFromPetList(x.pet, "expenses", saved);
-    });
+    amt.textContent = money(amount);
     li.append(text, amt);
     ul.appendChild(li);
+    return li;
+  };
+  const cats = {};
+  year.forEach(x => { cats[x.cat] = (cats[x.cat] || 0) + x.amount; });
+  document.getElementById("spendCats").hidden = !year.length;
+  const catList = document.getElementById("spendCatList");
+  catList.innerHTML = "";
+  Object.entries(cats).sort((a, b) => b[1] - a[1]).forEach(([c, total]) => row(catList, c, total));
+  const ul = document.getElementById("spendList");
+  ul.innerHTML = "";
+  (spendShowAll ? list : list.slice(0, 5)).forEach(x => {
+    const li = row(ul, (all ? x.pet + " · " : "") + niceDate(x.date, !x.date.startsWith(today.slice(0, 4))) + " · " + x.cat + (x.note ? " · " + x.note : "") +
+      (x.repeat ? " · " + x.repeat : ""), x.amount);
+    tapToEdit(li, () => {
+      // A vet visit's cost is edited on the visit, so the two can't disagree
+      const visit = records.find(v => "visit-" + v.id === x.id);
+      if (visit) openVisit(visit); else openSpend(x);
+    });
   });
+  const more = document.getElementById("spendMore");
+  more.hidden = list.length <= 5;
+  more.textContent = spendShowAll ? "Show fewer" : "See all " + list.length;
 }
+const spendSheet = document.getElementById("spendSheet");
+let spendDraft = [];   // the saved entries being edited, [] for a new one
+const byField = k => document.getElementById("spend" + k);
+function updateSpendRepeat() {
+  const on = !!byField("Repeat").value;
+  byField("UntilLabel").hidden = !on;
+  byField("Until").disabled = !on;
+  byField("Until").min = byField("Date").value;
+  byField("RepeatHint").hidden = !on || !spendDraft.length;
+}
+byField("Repeat").addEventListener("change", updateSpendRepeat);
+byField("Date").addEventListener("change", updateSpendRepeat);
+function openSpend(x) {
+  spendDraft = x ? spendEntries(x.id).filter(o => x.split || o.pet === x.pet) : [];
+  if (x && !spendDraft.length) return;
+  const e = x ? spendDraft[0].saved : {};
+  const split = spendDraft.length > 1;
+  const sel = byField("Pet");
+  sel.innerHTML = "";
+  if (!x && viewPet.value === "all" && pets.length > 1) sel.appendChild(new Option("Choose a pet", ""));
+  pets.forEach(n => sel.appendChild(new Option(n, n)));
+  if (pets.length > 1) sel.appendChild(new Option(split ? "Split between " + spendDraft.length + " pets" : "Split between all pets", "all"));
+  sel.value = split ? "all" : x ? spendDraft[0].pet : viewPet.value !== "all" ? viewPet.value : sel.options[0].value;
+  byField("Amount").value = x ? Math.round(spendDraft.reduce((t, o) => t + o.saved.amount, 0) * 100) / 100 : "";
+  spendCat.value = SPEND_CATS.includes(e.cat) ? e.cat : x ? "Other" : "Food";
+  byField("Date").value = e.date || todayString();
+  byField("Note").value = e.note || "";
+  byField("Repeat").value = ["monthly", "yearly"].includes(e.repeat) ? e.repeat : "";
+  byField("Until").value = e.until || "";
+  updateSpendRepeat();
+  document.getElementById("spendSheetTitle").textContent = x ? "Edit spending" : "Add spending";
+  document.getElementById("deleteSpend").hidden = !x;
+  spendSheet.showModal();
+  if (!x) byField("Amount").focus();
+}
+document.getElementById("cancelSpend").addEventListener("click", () => spendSheet.close());
+spendSheet.addEventListener("click", e => { if (e.target === spendSheet) spendSheet.close(); });
+document.getElementById("deleteSpend").addEventListener("click", () => {
+  const e = spendDraft[0].saved;
+  if (!confirm("Delete this " + e.cat.toLowerCase() + " cost" + (e.repeat ? " and all its repeats" : "") + (spendDraft.length > 1 ? " for every pet it's split between" : "") + "?")) return;
+  spendDraft.forEach(o => removeFromPetList(o.pet, "expenses", o.saved));
+  spendSheet.close();
+});
 // Add or remove single list entries on a pet, so entries another phone added meanwhile (or offline) are kept
 function addToPetList(name, field, entry, replaces = []) {
   const ref = petRef(name);
@@ -3219,15 +3330,25 @@ function removeFromPetList(name, field, entry) {
 }
 document.getElementById("spendForm").addEventListener("submit", e => {
   e.preventDefault();
-  const name = viewPet.value;
-  const amount = Math.round(Number(document.getElementById("spendAmount").value) * 100) / 100;
-  const date = document.getElementById("spendDate").value;
-  if (!configured || name === "all" || !(amount > 0) || !date) return;
-  const entry = { id: Date.now().toString(36), date: date, amount: amount, cat: spendCat.value,
-                  note: document.getElementById("spendNote").value.trim() };
-  addToPetList(name, "expenses", entry);
-  document.getElementById("spendAmount").value = "";
-  document.getElementById("spendNote").value = "";
+  const cents = Math.round(Number(byField("Amount").value) * 100);
+  const date = byField("Date").value;
+  const pet = byField("Pet").value;
+  if (!configured || !pet || !(cents > 0) || !date) return;
+  const entry = { id: spendDraft.length ? spendDraft[0].saved.id : Date.now().toString(36), date: date, cat: spendCat.value, note: byField("Note").value.trim() };
+  if (byField("Repeat").value) {
+    entry.repeat = byField("Repeat").value;
+    if (byField("Until").value) entry.until = byField("Until").value;
+  }
+  // Editing a split keeps the pets it was split between, even if a pet has been added since
+  const names = pet !== "all" ? [pet] : spendDraft.length > 1 ? spendDraft.map(o => o.pet) : pets;
+  if (names.length > 1) entry.split = true;
+  spendDraft.forEach(o => removeFromPetList(o.pet, "expenses", o.saved));
+  // Leftover cents go to the first pets, so the shares add up to the exact amount
+  names.forEach((n, i) => {
+    const share = Math.floor(cents / names.length) + (i < cents % names.length ? 1 : 0);
+    if (share) addToPetList(n, "expenses", Object.assign({ amount: share / 100 }, entry));
+  });
+  spendSheet.close();
 });
 
 // "3 years, 2 months" since the pet's earliest birthday or adoption day event, or "" if none
@@ -3767,12 +3888,7 @@ document.getElementById("addFab").addEventListener("click", () => {
     return;
   }
   if (tab === "moments") return document.getElementById("addMoment").click();
-  if (tab === "finances") {
-    const more = document.querySelector("#spendCard details.add-more");
-    more.open = true;
-    document.getElementById("spendAmount").focus();
-    return more.scrollIntoView({ block: "center" });
-  }
+  if (tab === "finances" && pets.length) return openSpend();
   if (viewPet.value !== "all") { pendingPet = viewPet.value; fillPetLists(); }
   openSheet();
   // On the calendar, a new event starts on the day you're looking at

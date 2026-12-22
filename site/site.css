@@ -97,7 +97,6 @@
   .dot.red { background: var(--danger); } .dot.amber { background: var(--warn); } .dot.green { background: #2f8f5b; }
   .flags strong { display: block; }
   .flags span { color: var(--muted); font-size: 0.9375rem; }
-  .story { margin-top: var(--s5); padding-left: var(--s4); border-left: 3px solid var(--highlight); color: var(--muted); }
 
   /* Features */
   .band { background: var(--card); }
@@ -150,6 +149,7 @@
   .join .box { background: var(--accent); color: var(--on-accent); border-radius: var(--r-xl); padding: var(--s8) var(--s5); }
   .join h2 { margin-bottom: var(--s3); }
   .join p { max-width: 32em; margin: 0 auto var(--s6); opacity: 0.9; }
+  .join .note { color: inherit; margin: var(--s5) auto 0; }
   .join .btn { background: var(--on-accent); color: var(--accent); }
 
   footer { padding: var(--s6) 0 var(--s7); font-size: 0.875rem; color: var(--muted); }

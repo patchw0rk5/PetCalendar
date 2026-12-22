@@ -1,47 +1,64 @@
 rules_version = '2';
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
-// Covers the live calendar (events, pets, moments, records, config) and the lab copy (lab-*).
-// Until someone signs in and taps "Make me the owner", each calendar stays open to anyone with the link.
-// After that, only its owners can edit; everyone else can view, tick Done and save health checks.
+// Covers the live calendar (events, pets, moments, records, config, grants) and the lab copy (lab-*).
+// Only the household's owners can see or change the calendar. The first person to sign in and tap
+// "Make me the owner" claims it, so claim it BEFORE publishing these rules on a new project.
+// A sitter link carries a secret key for one pet. It opens that pet's profile and events only;
+// a sitter can tick Done and save health checks, and loses access when the owner stops sharing.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
-    }
     // prefix is "" for the live calendar and "lab-" for the lab copy
-    function householdPath(prefix) {
-      return /databases/$(database)/documents/$(prefix + 'config')/household;
+    function prefixOf(col) {
+      return col.matches('lab-.*') ? 'lab-' : '';
     }
-    function canEdit(prefix) {
-      return !exists(householdPath(prefix))
-        || (signedIn() && request.auth.token.email.lower() in get(householdPath(prefix)).data.owners);
+    function docPath(prefix, col, id) {
+      return /databases/$(database)/documents/$(prefix + col)/$(id);
+    }
+    function verified() {
+      return request.auth != null && request.auth.token.get('email_verified', false) == true;
+    }
+    function isOwner(prefix) {
+      return verified() && request.auth.token.email.lower() in get(docPath(prefix, 'config', 'household')).data.owners;
+    }
+    // Pets this visitor holds a current key for: their saved keys that still match the owner's.
+    // It doesn't depend on the document being read, so a query for one pet can be checked against it.
+    function sitterPets(prefix) {
+      return get(docPath(prefix, 'grants', request.auth.uid)).data.keys
+        .diff(get(docPath(prefix, 'config', 'shares')).data.keys).unchangedKeys();
     }
     function onlyChanges(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
-    function prefixOf(col) {
-      return col.matches('lab-.*') ? 'lab-' : '';
-    }
 
-    // Who can edit: the first signed-in person claims it with only their own email
     match /{col}/household {
-      allow read: if col == 'config' || col == 'lab-config';
-      allow create: if (col == 'config' || col == 'lab-config') && signedIn()
+      // Anyone can see that nobody has claimed it yet, but only owners can see who the owners are
+      allow get: if col in ['config', 'lab-config'] && (resource == null || isOwner(prefixOf(col)));
+      allow create: if col in ['config', 'lab-config'] && verified()
         && request.resource.data.owners == [request.auth.token.email.lower()];
-      allow update: if (col == 'config' || col == 'lab-config') && canEdit(prefixOf(col))
+      allow update: if col in ['config', 'lab-config'] && isOwner(prefixOf(col))
         && request.resource.data.owners.size() > 0;
     }
 
+    // The current key for each shared pet
+    match /{col}/shares {
+      allow read, write: if col in ['config', 'lab-config'] && isOwner(prefixOf(col));
+    }
+
+    // The keys a sitter's links gave them. A wrong or old key opens nothing.
+    match /{col}/{uid} {
+      allow read, write: if col in ['grants', 'lab-grants'] && request.auth != null && request.auth.uid == uid;
+    }
+
     match /{col}/{id} {
-      allow read: if col in ['events', 'pets', 'moments', 'records', 'lab-events', 'lab-pets', 'lab-moments', 'lab-records'];
-      allow create, delete: if col in ['events', 'pets', 'moments', 'records', 'lab-events', 'lab-pets', 'lab-moments', 'lab-records']
-        && canEdit(prefixOf(col));
-      allow update: if col in ['events', 'pets', 'moments', 'records', 'lab-events', 'lab-pets', 'lab-moments', 'lab-records']
-        && (canEdit(prefixOf(col))
-            // Sitters and viewers can tick Done and save a health check
-            || (col in ['events', 'lab-events'] && onlyChanges(['done', 'doneBy']))
-            || (col in ['pets', 'lab-pets'] && onlyChanges(['health'])));
+      allow read, write: if col in ['events', 'pets', 'moments', 'records', 'lab-events', 'lab-pets', 'lab-moments', 'lab-records']
+        && isOwner(prefixOf(col));
+      allow read: if col in ['events', 'lab-events'] && resource.data.pet in sitterPets(prefixOf(col));
+      allow read: if col in ['pets', 'lab-pets'] && resource.data.name in sitterPets(prefixOf(col));
+      allow update: if col in ['events', 'lab-events'] && onlyChanges(['done', 'doneBy'])
+        && resource.data.pet in sitterPets(prefixOf(col));
+      allow update: if col in ['pets', 'lab-pets'] && onlyChanges(['health'])
+        && resource.data.name in sitterPets(prefixOf(col));
     }
   }
 }

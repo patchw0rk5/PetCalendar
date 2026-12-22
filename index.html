@@ -590,7 +590,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <div class="gate-form">
       <p class="hint" id="gateText" role="status">Checking your sign-in…</p>
       <button class="primary" type="button" id="signIn" hidden>Sign in with Google</button>
-      <button class="primary" type="button" id="claim" hidden>Make me the owner</button>
+      <button class="primary" type="button" id="claim" hidden>Try again</button>
       <button type="button" class="link" id="switchAccount" hidden>Use a different account</button>
     </div>
   </div>
@@ -1039,7 +1039,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInAnonymously, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer }
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer, getDocs, getDocFromServer }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -1088,22 +1088,26 @@ let momentsCol = null;
 let recordsCol = null;
 let householdDoc = null;
 let sharesDoc = null;
-let grantsCol = null;
 let auth = null;
+let db = null;
+// Each owner's pets live in their own household: households/{id}/events, pets, moments, records, config/shares
+const HOUSEHOLDS = "households";
+// The shared calendar from before households, copied into the household "main" the first time its owner signs in
+const LEGACY = { events: "events", pets: "pets", moments: "moments", records: "records", config: "config" };
+function useHousehold(hid) {
+  eventsCol = collection(db, HOUSEHOLDS, hid, "events");
+  petsCol = collection(db, HOUSEHOLDS, hid, "pets");
+  momentsCol = collection(db, HOUSEHOLDS, hid, "moments");
+  recordsCol = collection(db, HOUSEHOLDS, hid, "records");
+  householdDoc = doc(db, HOUSEHOLDS, hid);
+  sharesDoc = doc(db, HOUSEHOLDS, hid, "config", "shares");
+}
 if (configured) {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   // Keeps a copy on the phone, so the app opens and ticks save without signal, then sync later
-  const db = initializeFirestore(app,
+  db = initializeFirestore(app,
     { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-  // Lab copy: its own collections, so experiments never touch the live calendar
-  eventsCol = collection(db, "events");
-  petsCol = collection(db, "pets");
-  momentsCol = collection(db, "moments");
-  recordsCol = collection(db, "records");
-  householdDoc = doc(db, "config", "household");
-  sharesDoc = doc(db, "config", "shares");
-  grantsCol = collection(db, "grants");
 } else {
   showStatus("The shared calendar isn't connected yet. Add your Firebase details to index.html to turn it on.");
 }
@@ -1247,7 +1251,8 @@ function mergeSitterData() {
   petDocs = open.flatMap(d => d.pets);
   refresh();
 }
-function openSitterPet(name, key) {
+function openSitterPet(name, key, hid = "main") {   // links from before households point at "main"
+  const col = c => collection(db, HOUSEHOLDS, hid, c);
   return new Promise(async resolve => {
     const lost = e => {
       if (!["permission-denied", "auth/admin-restricted-operation", "auth/operation-not-allowed"].includes(e.code)) onError(e);
@@ -1265,24 +1270,24 @@ function openSitterPet(name, key) {
       const user = auth.currentUser || (await signInAnonymously(auth)).user;
       // Already accepted on this phone: skip the write, so the care sheet still opens without signal
       const saved = sitterKeys()[name];
-      if (!saved || saved.key !== key || saved.uid !== user.uid) {
-        await setDoc(doc(grantsCol, user.uid), { keys: { [name]: key } }, { merge: true });
+      if (!saved || saved.key !== key || saved.uid !== user.uid || saved.h !== hid) {
+        await setDoc(doc(db, HOUSEHOLDS, hid, "grants", user.uid), { keys: { [name]: key } }, { merge: true });
       }
       const data = { events: [], pets: [] };
-      onSnapshot(query(eventsCol, where("pet", "==", name)), { includeMetadataChanges: true }, snap => {
+      onSnapshot(query(col("events"), where("pet", "==", name)), { includeMetadataChanges: true }, snap => {
         hideLoader();
-        data.events = loadDocs(snap, cleanEvent);
+        data.events = loadDocs(snap, cleanEvent).map(e => Object.assign(e, { _h: hid }));
         if (!snap.metadata.fromCache) {
           serverSeen = true;
-          saveSitterKey(name, { key: key, uid: user.uid });
+          saveSitterKey(name, { key: key, uid: user.uid, h: hid });
         }
         if (snap.metadata.fromCache && !data.events.length) return;
         sitterData[name] = data;
         mergeSitterData();
         resolve(true);
       }, lost);
-      onSnapshot(query(petsCol, where("name", "==", name)), snap => {
-        data.pets = snap.docs.map(d => cleanPet(d.data())).filter(Boolean);
+      onSnapshot(query(col("pets"), where("name", "==", name)), snap => {
+        data.pets = snap.docs.map(d => cleanPet(Object.assign(d.data(), { _h: hid }))).filter(Boolean);
         mergeSitterData();
       }, lost);
     } catch (e) { lost(e); }
@@ -1510,10 +1515,19 @@ function myName() {
   }
   return name;
 }
+// A sitter's pets can come from several households, so their events and pets remember which one (_h)
+function eventRef(id) {
+  const ev = events.find(e => e.id === id);
+  return doc(ev && ev._h ? collection(db, HOUSEHOLDS, ev._h, "events") : eventsCol, id);
+}
+function petRef(name) {
+  const h = profileOf(name)._h;
+  return doc(h ? collection(db, HOUSEHOLDS, h, "pets") : petsCol, petId(name));
+}
 function toggleDone(id, ds, checked) {
   if (!configured) return;
   const by = checked ? myName() : "";
-  updateDoc(doc(eventsCol, id), {
+  updateDoc(eventRef(id), {
     done: checked ? arrayUnion(ds) : arrayRemove(ds),
     ["doneBy." + ds]: by ? by : deleteField()
   }).catch(onError);
@@ -1906,10 +1920,10 @@ document.getElementById("addClientForm").addEventListener("submit", async e => {
   const msg = document.getElementById("clientMsg");
   let link = null;
   try { link = new URL(document.getElementById("clientLink").value.trim()).searchParams; } catch { /* not a link */ }
-  const name = link && link.get("sitter"), key = link && link.get("k");
+  const name = link && link.get("sitter"), key = link && link.get("k"), hid = (link && link.get("h")) || "main";
   if (!name || !key) { msg.textContent = "Paste the whole link the owner sent you."; return; }
   msg.textContent = "Opening…";
-  if (!await openSitterPet(name, key)) { msg.textContent = "That link doesn't work. Ask the owner for a new one."; return; }
+  if (!await openSitterPet(name, key, hid)) { msg.textContent = "That link doesn't work. Ask the owner for a new one."; return; }
   msg.textContent = name + " added.";
   e.target.reset();
   renderClients();
@@ -3196,12 +3210,12 @@ function renderSpending() {
 }
 // Add or remove single list entries on a pet, so entries another phone added meanwhile (or offline) are kept
 function addToPetList(name, field, entry, replaces = []) {
-  const ref = doc(petsCol, petId(name));
+  const ref = petRef(name);
   if (replaces.length) updateDoc(ref, { [field]: arrayRemove(...replaces) }).catch(onError);
   setDoc(ref, { name: profileOf(name).name || name, [field]: arrayUnion(entry) }, { merge: true }).catch(onError);
 }
 function removeFromPetList(name, field, entry) {
-  updateDoc(doc(petsCol, petId(name)), { [field]: arrayRemove(entry) }).catch(onError);
+  updateDoc(petRef(name), { [field]: arrayRemove(entry) }).catch(onError);
 }
 document.getElementById("spendForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -3240,7 +3254,7 @@ shareSitterBtn.addEventListener("click", async () => {
   // A sitter's link finds events by the pet's exact name, so fix any older ones saved with different capitals
   events.filter(ev => ev.pet !== name && ev.pet.toLowerCase() === name.toLowerCase())
         .forEach(ev => updateDoc(doc(eventsCol, ev.id), { pet: name }).catch(onError));
-  const link = location.origin + location.pathname + "?sitter=" + encodeURIComponent(name) + "&k=" + key;
+  const link = location.origin + location.pathname + "?sitter=" + encodeURIComponent(name) + "&k=" + key + "&h=" + householdDoc.id;
   try {
     await navigator.clipboard.writeText(link);
     shareSitterBtn.textContent = "Link copied";
@@ -3606,33 +3620,74 @@ const gateError = e => {
 // Another tab running an older version of the app can block this one while the phone is online
 const notLoaded = offline => navigator.onLine
   ? "Still connecting. If this doesn't change, close any other tabs or windows with this app open, then reload." : offline;
-let stopHousehold = null, claiming = false;
+let stopHousehold = null;
+// Copies the calendar from before households into households/main, keeping the same ids. Safe to run again:
+// "copied" stays false until every document is in, and the old collections are left as they were.
+async function copyLegacy() {
+  const target = doc(db, HOUSEHOLDS, "main");
+  for (const c of ["pets", "events", "moments", "records"]) {
+    const snap = await getDocsFromServer(collection(db, LEGACY[c]));
+    await Promise.all(snap.docs.map(d => setDoc(doc(db, HOUSEHOLDS, "main", c, d.id), d.data())));
+  }
+  const sh = await getDocFromServer(doc(db, LEGACY.config, "shares")).catch(() => null);
+  if (sh && sh.exists()) await setDoc(doc(db, HOUSEHOLDS, "main", "config", "shares"), sh.data());
+  await updateDoc(target, { copied: true });
+}
+// Finds this account's household, or makes one: the old calendar's owners get it copied, everyone else starts empty
+async function findHousehold(me) {
+  const found = await getDocs(query(collection(db, HOUSEHOLDS), where("owners", "array-contains", me)));
+  // shortcut: someone in several households opens "main", or else the one shared with the most people; add a switcher if that happens
+  const pick = found.docs.find(d => d.id === "main") ||
+    found.docs.slice().sort((a, b) => arr(b.data().owners).length - arr(a.data().owners).length)[0];
+  if (pick) {
+    if (pick.data().copied === false) { showGate("Moving your pets into your own space…"); await copyLegacy(); }
+    return pick.id;
+  }
+  if (found.metadata.fromCache) return null;   // offline and never opened here: don't make a new one
+  const legacy = await getDocFromServer(doc(db, LEGACY.config, "household")).catch(() => null);
+  const legacyOwners = legacy && legacy.exists() ? arr(legacy.data().owners) : [];
+  if (legacyOwners.includes(me)) {
+    showGate("Moving your pets into your own space…");
+    await setDoc(doc(db, HOUSEHOLDS, "main"), { owners: legacyOwners, copied: false });
+    await copyLegacy();
+    return "main";
+  }
+  const fresh = doc(collection(db, HOUSEHOLDS));
+  await setDoc(fresh, { owners: [me] });
+  return fresh.id;
+}
+async function openHousehold() {
+  if (stopHousehold) stopHousehold();
+  stopHousehold = null;
+  showGate("Opening your pets…");
+  try {
+    const hid = await findHousehold(currentUser.email.toLowerCase());
+    if (!hid) return showGate(notLoaded("You're offline. Connect to the internet to open your pets."), ["switchAccount"]);
+    useHousehold(hid);
+    stopHousehold = onSnapshot(householdDoc, snap => {
+      owners = arr(snap.data().owners);
+      showGate(null);
+      renderOwners();
+      openCalendar();
+    }, e => e.code === "permission-denied"
+      ? showGate(currentUser.email + " was removed from this household. Try again to start your own, or sign in with another account.", ["claim", "switchAccount"])
+      : gateError(e));
+  } catch (e) { gateError(e); }
+}
 if (configured && sitterPet === null) {
   showGate("Checking your sign-in…");
   getRedirectResult(auth).catch(gateError);
   onAuthStateChanged(auth, u => {
-    if (stopHousehold) stopHousehold();
-    stopHousehold = null;
     currentUser = u && !u.isAnonymous ? u : null;
-    if (!currentUser) return showGate("Sign in to see your pets.", ["signIn"]);
-    const notOwner = () => showGate(currentUser.email + " can't open this calendar. Ask its owner to add you under Who can open this.", ["switchAccount"]);
-    stopHousehold = onSnapshot(householdDoc, { includeMetadataChanges: true }, snap => {
-      if (snap.exists()) {
-        if (claiming && snap.metadata.hasPendingWrites) return;   // the database refuses to load anything until it has the claim
-        owners = arr(snap.data().owners);
-        if (!owners.includes(currentUser.email.toLowerCase())) return notOwner();
-        showGate(null);
-        renderOwners();
-        openCalendar();
-      } else if (snap.metadata.fromCache) showGate(notLoaded("You're offline. Connect to the internet to open your calendar."), ["switchAccount"]);
-      else showGate("Nobody owns this calendar yet. Claim it so only you, and people you add, can open it.", ["claim", "switchAccount"]);
-    }, e => e.code === "permission-denied" ? notOwner() : gateError(e));
+    if (!currentUser) {
+      if (stopHousehold) stopHousehold();
+      stopHousehold = null;
+      return showGate("Sign in to see your pets.", ["signIn"]);
+    }
+    openHousehold();
   });
 }
-byId("claim").addEventListener("click", () => {
-  claiming = true;
-  setDoc(householdDoc, { owners: [currentUser.email.toLowerCase()] }).catch(gateError);
-});
+byId("claim").addEventListener("click", () => currentUser ? openHousehold() : location.reload());
 byId("signIn").addEventListener("click", () => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
@@ -3748,8 +3803,9 @@ byId("leaveApp").addEventListener("click", () => {
 });
 showTab();
 if (configured && sitterPet) {
-  const key = new URLSearchParams(location.search).get("k") || (sitterKeys()[sitterPet] || {}).key;
-  if (key) openSitterPet(sitterPet, key);
+  const q = new URLSearchParams(location.search), saved = sitterKeys()[sitterPet] || {};
+  const key = q.get("k") || saved.key;
+  if (key) openSitterPet(sitterPet, key, q.get("h") || (q.get("k") ? "main" : saved.h || "main"));
   else {
     hideLoader();
     showStatus("This is an old care sheet link. Ask the owner to send you a new one.");
@@ -3758,7 +3814,7 @@ if (configured && sitterPet) {
 if (configured && sitterHome) {
   const saved = Object.entries(sitterKeys());
   if (!saved.length) hideLoader();
-  saved.forEach(([name, v]) => openSitterPet(name, v.key));
+  saved.forEach(([name, v]) => openSitterPet(name, v.key, v.h || "main"));
 }
 
 // Offline and home-screen support (skipped when the page is opened as a file)

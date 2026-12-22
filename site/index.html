@@ -47,7 +47,7 @@
         <p class="note">Works on any phone, in the browser. No app store needed.</p>
       </div>
       <div class="hero-shots" aria-hidden="true">
-        <div class="phone"><picture><source srcset="img/calendar-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/calendar-light.webp" alt="" width="390" height="780"></picture></div>
+        <div class="phone"><picture><source srcset="img/today-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/today-light.webp" alt="" width="390" height="780"></picture></div>
         <div class="phone"><picture><source srcset="img/info-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/info-light.webp" alt="" width="390" height="780"></picture></div>
       </div>
     </div>
@@ -55,14 +55,15 @@
 
   <section id="health">
     <div class="wrap split">
-      <div class="phone"><picture><source srcset="img/health-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/health-light.webp" alt="The daily health check in the app: eating, poops and energy, with a 'Keep a close eye' flag" width="390" height="780" loading="lazy"></picture></div>
+      <div class="phone"><picture><source srcset="img/health-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/health-light.webp" alt="The rabbit health check in the app: eating, droppings, energy and posture, with a check-due line and a 'Keep a close eye' flag" width="390" height="780" loading="lazy"></picture></div>
       <div>
         <p class="eyebrow">Daily health check</p>
         <h2>Know when to call the vet.</h2>
-        <p class="lead">A one-minute check each day: eating, poops and energy. If something's off, the app tells you how worried to be.</p>
+        <p class="lead">A quick check of eating, poops and energy. If something's off, the app tells you how worried to be.</p>
+        <p class="lead rabbit-line">Rabbits get their own questions, a morning and an evening check, and a weekly look at teeth, ears and coat.</p>
         <ul class="flags">
-          <li><span class="dot red" aria-hidden="true"></span><div><strong>Call your vet today</strong><span>For rabbits, guinea pigs and chinchillas, no eating or no poops can turn serious within hours.</span></div></li>
-          <li><span class="dot amber" aria-hidden="true"></span><div><strong>Keep a close eye</strong><span>Check again in a few hours, and everyone sharing the pet sees the flag too.</span></div></li>
+          <li><span class="dot red" aria-hidden="true"></span><div><strong>Call your vet today</strong><span>Not eating, no droppings or a hunched rabbit can turn serious within hours. For rabbits, the same amber sign twice in a day turns red.</span></div></li>
+          <li><span class="dot amber" aria-hidden="true"></span><div><strong>Keep a close eye</strong><span>Check again in a few hours. The flag stays at the top of the app, for everyone who shares the pet, until a normal check.</span></div></li>
           <li><span class="dot green" aria-hidden="true"></span><div><strong>All normal</strong><span>Nothing to watch today.</span></div></li>
         </ul>
         <p class="story">Built by a family that has fostered more than 60 rabbits with House Rabbit Society Singapore since 2004, so it knows which signs can't wait.</p>
@@ -80,7 +81,7 @@
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
           <h3>Calendar and reminders</h3>
-          <p>Vaccines, vet visits, grooming, meds and birthdays, with repeats and a tick when they're done.</p>
+          <p>Vaccines, vet visits, grooming, meds and birthdays, with repeats, a tick when they're done, and reminders in your phone's calendar.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.5 21a6.5 6.5 0 0 1 13 0M16 3.5a4 4 0 0 1 0 7.5M18.5 15a6.5 6.5 0 0 1 3 6"/></svg>
@@ -90,7 +91,7 @@
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 8.5c0 5.5-8.5 11-8.5 11s-8.5-5.5-8.5-11a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2z"/><path d="M7 12h2.5l1.5-2.5 2 4.5 1.5-2h2.5"/></svg>
           <h3>Health and vet records</h3>
-          <p>Daily checks, weight over time, vet visit notes and medicine courses ("dose 6 of 11").</p>
+          <p>Daily checks (with extra questions for rabbits), weight over time, vet visit notes and medicine courses ("dose 6 of 11").</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
@@ -104,22 +105,26 @@
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 15h3"/></svg>
-          <h3>Spending</h3>
+          <h3>Finances</h3>
           <p>Food, vet bills and supplies per pet, so you know what this month and this year really cost.</p>
         </div>
       </div>
       <div class="gallery">
         <figure>
-          <div class="phone"><picture><source srcset="img/calendar-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/calendar-light.webp" alt="Calendar with today's medication dose and the month's events" width="390" height="780" loading="lazy"></picture></div>
-          <figcaption>Today and the month</figcaption>
+          <div class="phone"><picture><source srcset="img/today-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/today-light.webp" alt="Today: one medication dose to tick off, a health flag, and what's coming up" width="390" height="780" loading="lazy"></picture></div>
+          <figcaption>Today's tasks</figcaption>
         </figure>
         <figure>
-          <div class="phone"><picture><source srcset="img/info-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/info-light.webp" alt="A rabbit's profile with likes, allergies, favourite foods and behaviour" width="390" height="780" loading="lazy"></picture></div>
+          <div class="phone"><picture><source srcset="img/info-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/info-light.webp" alt="A rabbit's profile with emergency card, age, allergies and vet" width="390" height="780" loading="lazy"></picture></div>
           <figcaption>Profile and emergency card</figcaption>
         </figure>
         <figure>
           <div class="phone"><picture><source srcset="img/moments-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/moments-light.webp" alt="A '3 years home' moment with four photos" width="390" height="780" loading="lazy"></picture></div>
           <figcaption>Moments with photos</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><picture><source srcset="img/finances-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/finances-light.webp" alt="Finances: S$158.90 this month, with a vet bill, hay and pellets, and litter" width="390" height="780" loading="lazy"></picture></div>
+          <figcaption>Finances</figcaption>
         </figure>
       </div>
     </div>
@@ -212,9 +217,9 @@
           <ul>
             <li>Everything in Free</li>
             <li>Unlimited pets</li>
-            <li>Share with family and co-owners</li>
+            <li>Share with family and co-owners <span class="soon">Coming at launch</span></li>
             <li>Unlimited moments and photos</li>
-            <li>Attach vet reports to records</li>
+            <li>Attach vet reports to records <span class="soon">Coming at launch</span></li>
           </ul>
         </div>
       </div>

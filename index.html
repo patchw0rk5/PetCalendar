@@ -236,9 +236,14 @@
   body:not(.sitter) .sitter-only, body.sitter .owner-only { display: none !important; }
   /* Sitter dashboard (?sitter with no name): only the client list */
   body:not(.sitterhome) .sitterhome-only,
-  body.sitterhome main > :not(.topbar):not(#clientsView):not(#status), body.sitterhome .tabbar,
-  body.sitterhome .fab, body.sitterhome .sitter-hide { display: none !important; }
-  #sitterNote a { color: var(--accent); font-weight: 600; text-decoration: none; display: inline-block; padding: 6px 0; }
+  body.sitterhome main > :not(.topbar):not(#clientsView):not(#status), body.sitterhome .sheet-only, body.sitterhome .tabbar,
+  body.sitterhome .fab, body.sitterhome .sitter-hide, body.sitterhome .owner-only,
+  body.sitter #leaveApp, body.sitterhome #leaveApp, body.sitter #settingsDot, body.sitterhome #settingsDot, body.sitter #accountBar, body.sitterhome #accountBar { display: none !important; }
+  #sitterNote { color: var(--muted); font-size: var(--t-meta); margin: -4px 0 var(--s3); }
+  .topbar a.icon-btn { color: var(--text); margin-left: -10px; }
+  .topbar h1 .sub { display: block; font: 400 var(--t-meta) system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--muted); letter-spacing: 0; }
+  #sitterFace { display: grid; }
+  #sitterFace .face { border: 2px solid var(--accent); }
   .clients-summary { color: var(--muted); margin: -6px 0 14px; }
   .client-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
   .client-head .face { position: relative; width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center;
@@ -254,9 +259,9 @@
   .client-tasks li .donebox { margin: 0 !important; }
   .client-tasks li.done-row .text { text-decoration: line-through; color: var(--muted); }
   .client-tasks .tdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-  .client-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .client-actions a, .client-actions button { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
-                       border: 1px solid var(--border); border-radius: 10px; color: var(--accent); background: none; font-weight: 600; text-decoration: none; }
+  .client .row-btn { margin: 0; color: var(--text); text-decoration: none; }
+  .client .row-btn + .row-btn { border-top: none; }
+  .client .row-btn svg { color: var(--accent); }
 
   /* Pet switcher: round photos, the chosen pet ringed in marigold */
   .pet-row { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; margin-bottom: 2px; }
@@ -279,7 +284,7 @@
   .add-menu[hidden] { display: none; }
   .add-menu button { text-align: left; border: none; background: none; min-height: 44px; padding: 0 12px; border-radius: var(--r-s); color: var(--text); font-size: var(--t-body); }
   .add-menu button:hover, .add-menu button:focus-visible { background: var(--bg); }
-  body[data-tab="home"] #agendaTitle { display: none; }
+  body:not(.sitter)[data-tab="home"] #agendaTitle { display: none; }
   .pet-btn[aria-pressed="true"] { color: var(--text); font-weight: 600; }
   .pet-btn[aria-pressed="true"] .face { border: 2px solid var(--accent); }
   .pet-btn span:last-child { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -492,7 +497,7 @@
   main .fold h2 { font-size: var(--t-section); }
   main .summary-line { font-size: var(--t-meta); margin: var(--s1) 0 0 18px; }
   .today-list li.is-done .text { text-decoration: line-through; color: var(--muted); }
-  #monthList .donebox .lbl, .today-list .donebox .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #monthList .donebox .lbl, .today-list .donebox .lbl, .client-tasks .donebox .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .donebox input { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; margin: 0; flex: none;
                    border: 2px solid var(--accent); border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
   .donebox input { transition: background-color var(--m-fast) var(--ease); }
@@ -537,7 +542,7 @@
 
   @media print {
     body { background: #fff; }
-    .owner-only, .nav button, .remind, .donebox, #sitterNote, .tabbar { display: none !important; }
+    .owner-only, .nav button, .remind, .donebox, #sitterNote, .tabbar, .topbar button, .topbar a { display: none !important; }
   }
 
   .card-head .actions button { padding: 6px 10px; font-size: 0.85rem; }
@@ -609,14 +614,17 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 
 <main>
   <div class="topbar">
+    <a class="icon-btn sitter-only sheet-only" href="?sitter" aria-label="All my clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
     <h1 id="pageTitle">Today</h1>
+    <button type="button" class="icon-btn sitter-only sheet-only" onclick="print()" aria-label="Print this care sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10.5a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5V17H17"/><rect x="7" y="14" width="10" height="6.5" rx="1"/></svg></button>
+    <span class="pet-pick sitter-only sheet-only" id="sitterFace" aria-hidden="true"><span class="face"></span></span>
     <select id="viewPet" class="pet-chip" aria-label="Show events for" hidden></select>
     <button type="button" class="icon-btn owner-only sitter-hide" id="addFab" aria-label="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" class="pet-pick sitter-hide" id="petPick" aria-haspopup="dialog"><span class="face" id="petPickFace"></span><span class="fdot" id="petPickDot" hidden></span></button>
-    <button type="button" class="icon-btn sitter-hide" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="fdot amber" id="settingsDot" hidden></span></button>
+    <button type="button" class="icon-btn" id="openSettings" aria-label="Settings and help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="fdot amber" id="settingsDot" hidden></span></button>
   </div>
 
-  <p class="status sitter-only" id="sitterNote"><a href="?sitter">‹ All my clients</a><br>Care sheet shared by the owner. Tick <strong>Done</strong> when you've done a task so everyone can see. <button type="button" onclick="print()">Print this sheet</button></p>
+  <p class="sitter-only" id="sitterNote">Shared by the owner. Tick a task when it's done so they can see.</p>
   <p id="status" class="status" hidden></p>
 
   <section id="clientsView" class="sitterhome-only">
@@ -829,6 +837,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <div class="sheet-actions" id="eventActions" hidden></div>
   </dialog>
 
+  <button type="button" class="link sitter-only sheet-only" id="removeClientBtn">Remove from my clients</button>
 </main>
 
 <dialog class="sheet" id="petSheet" aria-labelledby="petSheetTitle">
@@ -863,9 +872,11 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <label><input type="radio" name="size" value="112.5">Large</label>
     <label><input type="radio" name="size" value="125">Larger</label>
   </div>
-  <div class="set-rows owner-only">
+  <div class="set-rows">
     <h3 class="set-head">You</h3>
     <label>Your first name, shown when you tick a task <input id="meName" maxlength="20" autocomplete="given-name" placeholder="e.g. Char"></label>
+  </div>
+  <div class="set-rows owner-only">
     <h3 class="set-head">Daily reminder</h3>
     <label>Time <input type="time" id="remindAt" value="08:00"></label>
     <button type="button" id="remindIcs">Add reminder to my phone calendar</button>
@@ -1306,10 +1317,23 @@ const NEW_PET = "__new__";
 // Sitter view: a link like ?sitter=Mochi shows only Mochi's profile, calendar and coming-up list.
 // shortcut: anyone with the main link can still edit everything, so this is tidier, not private
 const sitterPet = new URLSearchParams(location.search).get("sitter");
-let savedPet = sitterPet ? null : localStorage.getItem("petcalendar.pet");   // the pet chosen before the app was last closed
+let savedPet = sitterPet !== null ? null : localStorage.getItem("petcalendar.pet");
+if (sitterPet !== null) document.getElementById("settingsTitle").textContent = "Settings";   // sitters get no owner help   // the pet chosen before the app was last closed
 if (sitterPet) {
   document.body.classList.add("sitter");
-  document.getElementById("pageTitle").textContent = "🐾 " + sitterPet + "'s care sheet";
+  const title = document.getElementById("pageTitle");
+  const sub = document.createElement("span");
+  sub.className = "sub";
+  sub.textContent = "Care sheet";
+  title.replaceChildren(sitterPet, sub);
+  // Today's tasks first, as on the owner's Today tab; the month folds away below Coming up
+  const cal = document.querySelector("section.card[data-tab='calendar']");
+  const month = document.createElement("details");
+  month.className = "card fold";
+  month.innerHTML = '<summary><h2>Month</h2><span class="summary-line">Tap a day to see its tasks</span></summary>';
+  month.append(...cal.children);
+  cal.remove();
+  document.getElementById("upcomingFold").after(month);
 }
 // Sitter dashboard: ?sitter with no name lists every pet whose care sheet this device has opened.
 // shortcut: the client list lives in this browser only; move it to the sitter's account once accounts exist
@@ -1317,6 +1341,7 @@ const sitterHome = sitterPet === "";
 if (sitterHome) {
   document.body.classList.add("sitterhome");
   document.getElementById("pageTitle").textContent = "My clients";
+  document.getElementById("clientCards").after(document.getElementById("upcomingFold"));
 }
 const CLIENTS = "petcalendar.clients";
 function clients() {
@@ -1612,7 +1637,7 @@ let selDay = todayString();   // the day whose events show under the calendar
 // 6. Draw the calendar.
 
 function render() {
-  if (!sitterPet && pets.length && savedPet === null && viewPet.value) localStorage.setItem("petcalendar.pet", viewPet.value);
+  if (sitterPet === null && pets.length && savedPet === null && viewPet.value) localStorage.setItem("petcalendar.pet", viewPet.value);
   document.body.dataset.allPets = viewPet.value === "all";
   document.getElementById("pickPetHint").hidden = viewPet.value !== "all";
   const year = viewDate.getFullYear();
@@ -1716,6 +1741,13 @@ function render() {
   renderVisits();
   document.getElementById("openEmergency").hidden = viewPet.value === "all";
   if (sitterHome) renderClients();
+  if (sitterPet && pets.length) {
+    const name = pets.find(p => p.toLowerCase() === sitterPet.toLowerCase()) || sitterPet;
+    const face = document.querySelector("#sitterFace .face");
+    const photo = profileOf(name).photo;
+    if (photo) { const img = document.createElement("img"); img.src = photo; img.alt = ""; face.replaceChildren(img); }
+    else face.textContent = Array.from(name)[0].toUpperCase();
+  }
 }
 
 // Sitter dashboard: one card per client pet with today's tasks, health flag and quick links
@@ -1740,12 +1772,20 @@ function renderClients() {
     strong.textContent = name || saved;
     const small = document.createElement("small");
     who.append(strong, small);
-    head.append(face, who, moreMenu("More for " + saved, [["Remove from my clients", () => { removeClient(saved); renderClients(); }, true]]));
+    head.append(face, who);
     card.appendChild(head);
     box.appendChild(card);
     if (!name) {
       face.textContent = Array.from(saved)[0].toUpperCase();
       small.textContent = serverSeen ? "The owner has removed or renamed this pet. Ask them for a new link." : "Loading…";
+      if (serverSeen) {
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "link";
+        rm.textContent = "Remove";
+        rm.addEventListener("click", () => { removeClient(saved); render(); });
+        head.appendChild(rm);
+      }
       return;
     }
     const p = profileOf(name);
@@ -1779,8 +1819,10 @@ function renderClients() {
         const text = document.createElement("span");
         text.className = "text";
         text.textContent = type.label;
-        const detail = [courseText(ev, today), ev.notes].filter(Boolean).join(" · ");
-        if (detail && !isDone(ev, today)) {
+        const by = isDone(ev, today) && ev.doneBy[today];
+        const detail = isDone(ev, today) ? (by ? "Done by " + by : "")
+          : [courseText(ev, today) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
+        if (detail) {
           const notes = document.createElement("div");
           notes.className = "notes clamp";
           notes.textContent = detail;
@@ -1794,24 +1836,28 @@ function renderClients() {
       });
       card.appendChild(ul);
     }
-    const actions = document.createElement("div");
-    actions.className = "client-actions";
+    // Same rows as the owner's Emergency card row
     const sheet = document.createElement("a");
+    sheet.className = "row-btn";
     sheet.href = "?sitter=" + encodeURIComponent(name);
-    sheet.textContent = "Care sheet";
+    sheet.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/></svg>Care sheet<span class="chev" aria-hidden="true">›</span>';
     const sos = document.createElement("button");
     sos.type = "button";
-    sos.textContent = "Emergency card";
+    sos.className = "row-btn";
+    sos.innerHTML = document.getElementById("openEmergency").innerHTML;
     sos.addEventListener("click", () => openEmergency(name));
-    actions.append(sheet, sos);
-    card.appendChild(actions);
+    card.append(sheet, sos);
   });
+  // Coming up for every client, the same list as the owner's Today tab
+  renderUpcoming(events.filter(ev => list.some(n => n.toLowerCase() === ev.pet.toLowerCase())));
+  document.getElementById("upcomingFold").hidden = !list.length;
   document.getElementById("addClient").open = !list.length;
   document.getElementById("clientsSummary").textContent = !list.length
     ? "No clients yet. When an owner sends you a care sheet link, open it on this phone and their pet appears here."
     : "Today: " + (due ? (done === due ? "all " + due + " tasks done" : done + " of " + due + " tasks done") : "nothing due") +
       " across " + list.length + (list.length === 1 ? " pet" : " pets");
 }
+document.getElementById("removeClientBtn").addEventListener("click", () => { removeClient(sitterPet); location.href = "?sitter"; });
 document.getElementById("addClientForm").addEventListener("submit", e => {
   e.preventDefault();
   const v = document.getElementById("clientLink").value.trim();

@@ -1264,7 +1264,7 @@ function openCalendar() {
 }
 
 // Sitters: one pet, opened with the key in its link. Resolves to true once the pet has loaded, or false if the link is off.
-const sitterData = {};   // pet name -> { events, pets }, or null once its link has stopped working
+const sitterData = {};   // "h/name" -> { events, pets }, or null once its link has stopped working
 function mergeSitterData() {
   const open = Object.values(sitterData).filter(Boolean);
   events = open.flatMap(d => d.events);
@@ -1273,13 +1273,14 @@ function mergeSitterData() {
 }
 function openSitterPet(name, key, hid = "main") {   // links from before households point at "main"
   const col = c => collection(db, HOUSEHOLDS, hid, c);
+  const id = cid(hid, name);
   return new Promise(async resolve => {
     const lost = e => {
       if (!["permission-denied", "auth/admin-restricted-operation", "auth/operation-not-allowed"].includes(e.code)) onError(e);
       else {
         console.error(e);
         hideLoader();
-        sitterData[name] = null;
+        sitterData[id] = null;
         if (sitterPet) showStatus("This care sheet link doesn't work any more. Ask the owner for a new one.");
         mergeSitterData();
       }
@@ -1289,8 +1290,8 @@ function openSitterPet(name, key, hid = "main") {   // links from before househo
       await auth.authStateReady();
       const user = auth.currentUser || (await signInAnonymously(auth)).user;
       // Already accepted on this phone: skip the write, so the care sheet still opens without signal
-      const saved = sitterKeys()[name];
-      if (!saved || saved.key !== key || saved.uid !== user.uid || saved.h !== hid) {
+      const saved = sitterKeys()[id];
+      if (!saved || saved.key !== key || saved.uid !== user.uid) {
         await setDoc(doc(db, HOUSEHOLDS, hid, "grants", user.uid), { keys: { [name]: key } }, { merge: true });
       }
       const data = { events: [], pets: [] };
@@ -1299,10 +1300,10 @@ function openSitterPet(name, key, hid = "main") {   // links from before househo
         data.events = loadDocs(snap, cleanEvent).map(e => Object.assign(e, { _h: hid }));
         if (!snap.metadata.fromCache) {
           serverSeen = true;
-          saveSitterKey(name, { key: key, uid: user.uid, h: hid });
+          saveSitterKey(id, { name: name, h: hid, key: key, uid: user.uid });
         }
         if (snap.metadata.fromCache && !data.events.length) return;
-        sitterData[name] = data;
+        sitterData[id] = data;
         mergeSitterData();
         resolve(true);
       }, lost);
@@ -1418,12 +1419,33 @@ if (sitterHome) {
   document.getElementById("pageTitle").textContent = "My clients";
   document.getElementById("clientCards").after(document.getElementById("upcomingFold"));
 }
-const SITTER_KEYS = "petcalendar.sitterKeys";   // pet name -> { key, uid }
+// A sitter's clients, by household and pet ("h/Mochi"), so two owners' pets called Mochi stay apart
+const SITTER_KEYS = "petcalendar.sitterKeys";   // "h/name" -> { name, h, key, uid }
+const cid = (h, name) => h + "/" + name;
 function sitterKeys() {
-  try { return JSON.parse(localStorage.getItem(SITTER_KEYS)) || {}; } catch { return {}; }
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem(SITTER_KEYS)) || {}; } catch { /* start empty */ }
+  const out = {};
+  // Entries saved before households were keyed by name alone and all belong to "main"
+  Object.entries(raw).forEach(([k, v]) => {
+    if (!v || typeof v !== "object") return;
+    const name = v.name || k, h = v.h || "main";
+    out[cid(h, name)] = Object.assign({}, v, { name, h });
+  });
+  return out;
 }
-function saveSitterKey(name, value) {   // value undefined removes it
-  localStorage.setItem(SITTER_KEYS, JSON.stringify(Object.assign(sitterKeys(), { [name]: value })));
+function saveSitterKey(id, value) {   // value undefined removes it
+  const all = sitterKeys();
+  if (value) all[id] = value; else delete all[id];
+  localStorage.setItem(SITTER_KEYS, JSON.stringify(all));
+}
+// The care sheet's household: from its link, else the saved client of that name, else "main" (links from before households)
+function sheetHid() {
+  const q = new URLSearchParams(location.search);
+  if (q.get("h")) return q.get("h");
+  if (q.get("k")) return "main";
+  const known = Object.values(sitterKeys()).find(v => v.name === sitterPet);
+  return known ? known.h : "main";
 }
 
 // 4. Dates are stored as text like "2026-11-18".
@@ -1832,9 +1854,13 @@ function renderClients() {
   box.innerHTML = "";
   const today = todayString();
   let due = 0, done = 0;
-  const list = Object.keys(sitterKeys());
-  list.forEach(saved => {
-    const name = pets.find(p => p.toLowerCase() === saved.toLowerCase());
+  const list = Object.entries(sitterKeys());
+  const all = { events, petDocs };
+  // Each card reads only its own household's copy, so profileOf, recentFlag and mealGap can't mix up two pets called Mochi
+  const only = (d, fn) => { events = d.events; petDocs = d.pets; try { return fn(); } finally { events = all.events; petDocs = all.petDocs; } };
+  list.forEach(([id, saved]) => {
+    const d = sitterData[id];
+    const name = d && d.pets.length ? d.pets[0].name : d && d.events.length ? saved.name : null;
     const card = document.createElement("section");
     card.className = "card client";
     const head = document.createElement("div");
@@ -1845,88 +1871,90 @@ function renderClients() {
     const who = document.createElement("span");
     who.className = "who";
     const strong = document.createElement("strong");
-    strong.textContent = name || saved;
+    strong.textContent = name || saved.name;
     const small = document.createElement("small");
     who.append(strong, small);
     head.append(face, who);
     card.appendChild(head);
     box.appendChild(card);
     if (!name) {
-      face.textContent = Array.from(saved)[0].toUpperCase();
-      const off = sitterData[saved] !== undefined;
+      face.textContent = Array.from(saved.name)[0].toUpperCase();
+      const off = d === null;
       small.textContent = off ? "This link doesn't work any more. Ask the owner for a new one." : "Loading…";
       if (off) {
         const rm = document.createElement("button");
         rm.type = "button";
         rm.className = "link";
         rm.textContent = "Remove";
-        rm.addEventListener("click", () => { saveSitterKey(saved); render(); });
+        rm.addEventListener("click", () => { saveSitterKey(id); render(); });
         head.appendChild(rm);
       }
       return;
     }
-    const p = profileOf(name);
-    if (p.photo) { const img = document.createElement("img"); img.src = p.photo; img.alt = ""; face.appendChild(img); }
-    else face.textContent = Array.from(name)[0].toUpperCase();
+    only(d, () => {
+      const p = profileOf(name);
+      if (p.photo) { const img = document.createElement("img"); img.src = p.photo; img.alt = ""; face.appendChild(img); }
+      else face.textContent = Array.from(name)[0].toUpperCase();
 
-    const tasks = events.filter(ev => TYPES[ev.type] && ev.pet.toLowerCase() === name.toLowerCase() && eventOnDay(ev, today))
-                        .sort((a, b) => isDone(a, today) - isDone(b, today));
-    const n = tasks.filter(ev => isDone(ev, today)).length;
-    due += tasks.length; done += n;
-    const flag = recentFlag(name);
-    if (flag) {
-      const dot = document.createElement("span");
-      dot.className = "fdot " + flag;
-      face.appendChild(dot);
-      const gap = mealGap(name);
-      const warn = document.createElement("small");
-      warn.className = flag;
-      warn.textContent = gap ? "No meal logged for " + gap + " days" : FLAG_TEXT[flag][0];
-      who.appendChild(warn);
-    }
-    small.textContent = [p.species, !tasks.length ? "Nothing due today" : n === tasks.length ? "All done today" : n + " of " + tasks.length + " done today"].filter(Boolean).join(" · ");
-
-    if (tasks.length) {
-      const ul = document.createElement("ul");
-      ul.className = "client-tasks";
-      tasks.forEach(ev => {
-        const type = TYPES[ev.type];
-        const li = document.createElement("li");
-        if (isDone(ev, today)) li.className = "done-row";
-        const text = document.createElement("span");
-        text.className = "text";
-        text.textContent = type.label;
-        const by = isDone(ev, today) && ev.doneBy[today];
-        const detail = isDone(ev, today) ? (by ? "Done by " + by : "")
-          : [courseText(ev, today) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
-        if (detail) {
-          const notes = document.createElement("div");
-          notes.className = "notes clamp";
-          notes.textContent = detail;
-          text.appendChild(notes);
-        }
+      const tasks = events.filter(ev => TYPES[ev.type] && ev.pet.toLowerCase() === name.toLowerCase() && eventOnDay(ev, today))
+                          .sort((a, b) => isDone(a, today) - isDone(b, today));
+      const n = tasks.filter(ev => isDone(ev, today)).length;
+      due += tasks.length; done += n;
+      const flag = recentFlag(name);
+      if (flag) {
         const dot = document.createElement("span");
-        dot.className = "tdot";
-        dot.style.background = type.color;
-        li.append(doneToggle(ev, today), text, dot);
-        ul.appendChild(li);
-      });
-      card.appendChild(ul);
-    }
-    // Same rows as the owner's Emergency card row
-    const sheet = document.createElement("a");
-    sheet.className = "row-btn";
-    sheet.href = "?sitter=" + encodeURIComponent(name);
-    sheet.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/></svg>Care sheet<span class="chev" aria-hidden="true">›</span>';
-    const sos = document.createElement("button");
-    sos.type = "button";
-    sos.className = "row-btn";
-    sos.innerHTML = document.getElementById("openEmergency").innerHTML;
-    sos.addEventListener("click", () => openEmergency(name));
-    card.append(sheet, sos);
+        dot.className = "fdot " + flag;
+        face.appendChild(dot);
+        const gap = mealGap(name);
+        const warn = document.createElement("small");
+        warn.className = flag;
+        warn.textContent = gap ? "No meal logged for " + gap + " days" : FLAG_TEXT[flag][0];
+        who.appendChild(warn);
+      }
+      small.textContent = [p.species, !tasks.length ? "Nothing due today" : n === tasks.length ? "All done today" : n + " of " + tasks.length + " done today"].filter(Boolean).join(" · ");
+
+      if (tasks.length) {
+        const ul = document.createElement("ul");
+        ul.className = "client-tasks";
+        tasks.forEach(ev => {
+          const type = TYPES[ev.type];
+          const li = document.createElement("li");
+          if (isDone(ev, today)) li.className = "done-row";
+          const text = document.createElement("span");
+          text.className = "text";
+          text.textContent = type.label;
+          const by = isDone(ev, today) && ev.doneBy[today];
+          const detail = isDone(ev, today) ? (by ? "Done by " + by : "")
+            : [courseText(ev, today) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
+          if (detail) {
+            const notes = document.createElement("div");
+            notes.className = "notes clamp";
+            notes.textContent = detail;
+            text.appendChild(notes);
+          }
+          const dot = document.createElement("span");
+          dot.className = "tdot";
+          dot.style.background = type.color;
+          li.append(doneToggle(ev, today), text, dot);
+          ul.appendChild(li);
+        });
+        card.appendChild(ul);
+      }
+      // Same rows as the owner's Emergency card row
+      const sheet = document.createElement("a");
+      sheet.className = "row-btn";
+      sheet.href = "?sitter=" + encodeURIComponent(name) + "&h=" + encodeURIComponent(saved.h);
+      sheet.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/></svg>Care sheet<span class="chev" aria-hidden="true">›</span>';
+      const sos = document.createElement("button");
+      sos.type = "button";
+      sos.className = "row-btn";
+      sos.innerHTML = document.getElementById("openEmergency").innerHTML;
+      sos.addEventListener("click", () => only(d, () => openEmergency(name)));
+      card.append(sheet, sos);
+    });
   });
   // Coming up for every client, the same list as the owner's Today tab
-  renderUpcoming(events.filter(ev => list.some(n => n.toLowerCase() === ev.pet.toLowerCase())));
+  renderUpcoming(events);
   document.getElementById("upcomingFold").hidden = !list.length;
   document.getElementById("addClient").open = !list.length;
   document.getElementById("clientsSummary").textContent = !list.length
@@ -1934,7 +1962,7 @@ function renderClients() {
     : "Today: " + (due ? (done === due ? "all " + due + " tasks done" : done + " of " + due + " tasks done") : "nothing due") +
       " across " + list.length + (list.length === 1 ? " pet" : " pets");
 }
-document.getElementById("removeClientBtn").addEventListener("click", () => { saveSitterKey(sitterPet); location.href = "?sitter"; });
+document.getElementById("removeClientBtn").addEventListener("click", () => { saveSitterKey(cid(sheetHid(), sitterPet)); location.href = "?sitter"; });
 document.getElementById("addClientForm").addEventListener("submit", async e => {
   e.preventDefault();
   const msg = document.getElementById("clientMsg");
@@ -3919,9 +3947,9 @@ byId("leaveApp").addEventListener("click", () => {
 });
 showTab();
 if (configured && sitterPet) {
-  const q = new URLSearchParams(location.search), saved = sitterKeys()[sitterPet] || {};
-  const key = q.get("k") || saved.key;
-  if (key) openSitterPet(sitterPet, key, q.get("h") || (q.get("k") ? "main" : saved.h || "main"));
+  const hid = sheetHid(), saved = sitterKeys()[cid(hid, sitterPet)] || {};
+  const key = new URLSearchParams(location.search).get("k") || saved.key;
+  if (key) openSitterPet(sitterPet, key, hid);
   else {
     hideLoader();
     showStatus("This is an old care sheet link. Ask the owner to send you a new one.");
@@ -3930,7 +3958,7 @@ if (configured && sitterPet) {
 if (configured && sitterHome) {
   const saved = Object.entries(sitterKeys());
   if (!saved.length) hideLoader();
-  saved.forEach(([name, v]) => openSitterPet(name, v.key, v.h || "main"));
+  saved.forEach(([, v]) => openSitterPet(v.name, v.key, v.h));
 }
 
 // Offline and home-screen support (skipped when the page is opened as a file)

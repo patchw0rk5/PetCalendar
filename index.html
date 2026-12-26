@@ -762,6 +762,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <p class="weight-now" id="spendMonth"></p>
     <p class="weight-change" id="spendYear"></p>
     <details class="add-more" id="spendCats" hidden><summary>This year by type</summary><ul id="spendCatList"></ul></details>
+    <p class="hint" id="spendUnmoved" role="status" hidden>Some spending is still in your pets' profiles, which sitter links can load. It moves out by itself once you're connected. If this stays, reload the app.</p>
     <ul id="spendList"></ul>
     <button type="button" class="link" id="spendMore" hidden></button>
   </section>
@@ -880,7 +881,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 
     <h3>Backup</h3>
     <button type="button" id="downloadData">Download my data</button>
-    <p class="hint" id="backupMsg" role="status">Saves your pets, events, vet records, moments and photos in one file. Keep it somewhere private.</p>
+    <p class="hint" id="backupMsg" role="status">Saves your pets, events, vet records, spending, moments and photos in one file. Keep it somewhere private.</p>
 
     <details class="help help-all"><summary>Help</summary>
     <div class="legend" id="legend"></div>
@@ -1059,7 +1060,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInAnonymously, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer, getDocs, getDocFromServer }
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer, getDocs, getDocFromServer, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -1148,6 +1149,8 @@ const TYPES = {
 let events = [];     // every event, from the "events" collection
 let petDocs = [];    // pet names saved in the "pets" collection
 let records = [];    // vet visit records, from the "records" collection
+let spending = new Map();   // each pet's spending, from "spend-" entries in "records", which sitter links can't open
+let unmoved = [];    // pets whose profile, which sitter links can open, still holds spending
 let moments = [];    // milestones with photos, from the "moments" collection
 let pets = [];       // all pet names (saved pets plus any used in events), sorted
 let pendingPet = null;
@@ -1174,6 +1177,7 @@ function profileOf(name) {
 function petId(name) {
   return "p-" + encodeURIComponent(name.toLowerCase());
 }
+const spendId = name => "spend-" + petId(name);
 // How a pet appears in the dropdowns, e.g. "Mochi (Dog)"
 function petLabel(name) {
   const s = speciesOf(name);
@@ -1205,12 +1209,13 @@ function cleanEvent(e) {
 }
 // List entries are only filtered, never changed, so removing one later still matches what's saved
 const dated = (v, ok) => arr(v).filter(x => x && typeof x === "object" && isDay(x.date) && ok(x));
+const cleanSpending = v => dated(v, x => typeof x.amount === "number" && x.amount >= 0);
 function cleanPet(p) {
   if (!str(p.name).trim()) return null;
   const out = Object.assign({}, p, {
     species: str(p.species), photo: isPhoto(p.photo) ? p.photo : "",
     weights: dated(p.weights, x => typeof x.kg === "number" && x.kg > 0),
-    expenses: dated(p.expenses, x => typeof x.amount === "number" && x.amount >= 0),
+    expenses: cleanSpending(p.expenses),
     health: dated(p.health, x => ["eating", "poop", "energy"].every(k => typeof x[k] === "string")),
     weekly: dated(p.weekly, x => ["teeth", "ears", "coat"].every(k => typeof x[k] === "string"))
   });
@@ -1242,7 +1247,8 @@ function openCalendar() {
   }, onError);
   // shortcut: loads every moment with its photos; page by pet if albums grow past a few hundred
   onSnapshot(recordsCol, snap => {
-    records = loadDocs(snap, cleanDated);
+    records = loadDocs(snap, cleanDated);   // spending lives here too; it has no date of its own, so it isn't taken for a visit
+    spending = new Map(snap.docs.filter(d => d.id.startsWith("spend-")).map(d => [d.id, cleanSpending(d.data().expenses)]));
     render();
   }, onError);
   onSnapshot(momentsCol, snap => {
@@ -1251,7 +1257,9 @@ function openCalendar() {
   }, onError);
   onSnapshot(petsCol, snap => {
     petDocs = snap.docs.map(d => cleanPet(d.data())).filter(Boolean);
+    unmoved = snap.docs.filter(d => "expenses" in d.data()).map(d => d.ref);
     refresh();
+    moveUnmoved();
   }, onError);
 
   onSnapshot(sharesDoc, snap => {
@@ -3033,7 +3041,7 @@ document.getElementById("cancelVisit").addEventListener("click", () => visitShee
 document.getElementById("deleteVisit").addEventListener("click", () => {
   if (!confirm("Delete the vet visit on " + niceDate(visitDraft.date, true) + " and its cost in Spending? This is deleted for everyone.")) return;
   deleteDoc(doc(recordsCol, visitDraft.id)).catch(onError);
-  spendEntries("visit-" + visitDraft.id).forEach(o => removeFromPetList(o.pet, "expenses", o.saved));
+  spendEntries("visit-" + visitDraft.id).forEach(o => removeSpending(o.pet, o.saved));
   visitSheet.close();
 });
 visitSheet.addEventListener("click", e => { if (e.target === visitSheet) visitSheet.close(); });
@@ -3070,9 +3078,9 @@ document.getElementById("visitForm").addEventListener("submit", async e => {
   setDoc(doc(recordsCol, id), data).catch(onError);
   // Keep the visit's cost in Spending in step. If its entry was deleted there, only a new cost brings it back
   const old = spendEntries("visit-" + id);
-  old.forEach(o => removeFromPetList(o.pet, "expenses", o.saved));
+  old.forEach(o => removeSpending(o.pet, o.saved));
   if (cost > 0 && (old.length || cost !== visitDraft.cost)) {
-    addToPetList(data.pet, "expenses", {
+    addSpending(data.pet, {
       id: "visit-" + id, date: data.date, amount: cost, cat: "Vet", note: data.clinic || data.reason });
   }
   visitSheet.close();
@@ -3187,7 +3195,8 @@ function openEmergency(name) {
 document.getElementById("closeEmergency").addEventListener("click", () => emergencySheet.close());
 emergencySheet.addEventListener("click", e => { if (e.target === emergencySheet) emergencySheet.close(); });
 
-// Spending, saved on the pet as a list of { id, date, amount, cat, note, repeat?, until?, split? }.
+// Spending, saved per pet in "records" as a list of { id, date, amount, cat, note, repeat?, until?, split? }.
+// It must never go in the pet's profile: a sitter's link loads the whole profile, whatever the screen shows.
 // A cost split between pets is one entry per pet, each with its share, the same id and split: true.
 // Repeats are worked out when shown, never saved.
 const SPEND_CATS = ["Food", "Vet", "Medication", "Grooming", "Supplies", "Toys", "Boarding & sitting", "Training", "Insurance", "Licence & fees", "Other"];
@@ -3197,8 +3206,60 @@ SPEND_CATS.forEach(c => spendCat.appendChild(new Option(c, c)));
 const CUR_SYM = { SGD: "S$", MYR: "RM", USD: "US$", AUD: "A$", GBP: "£", EUR: "€" };
 const money = n => (CUR_SYM[localStorage.getItem("petcalendar.currency")] || "S$") + n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const sameEntry = (a, b) => a.id ? a.id === b.id : JSON.stringify(a) === JSON.stringify(b);
+// Entries found in a profile were put there after the last move, by a device on an older version, so they win
+const joinSpending = (saved, found) => saved.filter(x => !found.some(y => sameEntry(x, y))).concat(found);
+const spendingOf = name => joinSpending(spending.get(spendId(name)) || [], profileOf(name).expenses || []);
 // Every pet's saved copy of one entry (several when it's split)
-const spendEntries = id => petDocs.flatMap(p => (p.expenses || []).filter(x => x.id === id).map(saved => ({ pet: p.name, saved: saved })));
+const spendEntries = id => pets.flatMap(n => spendingOf(n).filter(x => x.id === id).map(saved => ({ pet: n, saved: saved })));
+function addSpending(name, entry) {
+  if (!profileOf(name).name) setDoc(petRef(name), { name: name }, { merge: true }).catch(onError);
+  setDoc(doc(recordsCol, spendId(name)), { pet: name, expenses: arrayUnion(entry) }, { merge: true }).catch(onError);
+}
+function removeSpending(name, entry) {
+  setDoc(doc(recordsCol, spendId(name)), { pet: name, expenses: arrayRemove(entry) }, { merge: true }).catch(onError);
+  if ((profileOf(name).expenses || []).some(x => sameEntry(x, entry))) removeFromPetList(name, "expenses", entry);
+}
+// Moves a profile's spending into "records". Both changes are saved together or not at all, so a move that is
+// interrupted, repeated or run on two devices at once can't lose or double an entry.
+function moveSpending(petDoc, toCol) {
+  return runTransaction(db, async t => {
+    const pet = (await t.get(petDoc)).data();
+    if (!pet || !("expenses" in pet)) return;
+    const name = str(pet.name);
+    const to = doc(toCol, name.trim() ? spendId(name) : "spend-" + petDoc.id);
+    const saved = arr(((await t.get(to)).data() || {}).expenses);
+    const found = [].concat(pet.expenses).filter(x => x !== null);   // damaged entries move too, rather than being dropped
+    if (found.length) t.set(to, { pet: name, expenses: joinSpending(saved, found) }, { merge: true });
+    t.update(petDoc, { expenses: deleteField() });
+  });
+}
+const moving = new Set();
+function moveUnmoved() {
+  unmoved.filter(ref => !moving.has(ref.path)).forEach(ref => {
+    moving.add(ref.path);
+    // If it fails, the note in Finances stays until a later try works
+    moveSpending(ref, recordsCol).catch(console.error).finally(() => moving.delete(ref.path));
+  });
+}
+// The calendar from before households is still there, and sitter links from that time still open its profiles
+let oldSpending = "";   // "" nothing to do, "moving", or "left" when it didn't work
+async function moveOldSpending() {
+  if (oldSpending === "moving") return;
+  oldSpending = "moving";
+  try {
+    const old = await getDocsFromServer(collection(db, LEGACY.pets));
+    await Promise.all(old.docs.filter(d => "expenses" in d.data()).map(d => moveSpending(d.ref, collection(db, LEGACY.records))));
+    await updateDoc(householdDoc, { oldSpendingMoved: true });
+    oldSpending = "";
+  } catch (e) {
+    console.error(e);
+    // Someone added to the household later can't open the old calendar; one of its owners will move it
+    oldSpending = e.code === "permission-denied" ? "" : "left";
+  }
+  renderSpending();
+}
+addEventListener("online", () => { moveUnmoved(); if (oldSpending === "left") moveOldSpending(); });
 // An entry plus its repeats up to today. A cost on the 31st falls on the last day of shorter months.
 function spendDates(x) {
   const rows = [x];
@@ -3224,7 +3285,8 @@ function renderSpending() {
   if (card.hidden) return;
   const all = name === "all";
   // With "All pets", add up every pet's spending; a split cost shows once, with its shares added back together
-  let entries = (all ? petDocs : [profileOf(name)]).flatMap(p => (p.expenses || []).map(x => Object.assign({ pet: p.name }, x)));
+  let entries = (all ? pets : [name]).flatMap(n => spendingOf(n).map(x => Object.assign({ pet: n }, x)));
+  document.getElementById("spendUnmoved").hidden = !unmoved.length && oldSpending !== "left";
   if (all) {
     const splits = new Map();
     entries = entries.filter(x => {
@@ -3316,7 +3378,7 @@ spendSheet.addEventListener("click", e => { if (e.target === spendSheet) spendSh
 document.getElementById("deleteSpend").addEventListener("click", () => {
   const e = spendDraft[0].saved;
   if (!confirm("Delete this " + e.cat.toLowerCase() + " cost" + (e.repeat ? " and all its repeats" : "") + (spendDraft.length > 1 ? " for every pet it's split between" : "") + "?")) return;
-  spendDraft.forEach(o => removeFromPetList(o.pet, "expenses", o.saved));
+  spendDraft.forEach(o => removeSpending(o.pet, o.saved));
   spendSheet.close();
 });
 // Add or remove single list entries on a pet, so entries another phone added meanwhile (or offline) are kept
@@ -3342,11 +3404,11 @@ document.getElementById("spendForm").addEventListener("submit", e => {
   // Editing a split keeps the pets it was split between, even if a pet has been added since
   const names = pet !== "all" ? [pet] : spendDraft.length > 1 ? spendDraft.map(o => o.pet) : pets;
   if (names.length > 1) entry.split = true;
-  spendDraft.forEach(o => removeFromPetList(o.pet, "expenses", o.saved));
+  spendDraft.forEach(o => removeSpending(o.pet, o.saved));
   // Leftover cents go to the first pets, so the shares add up to the exact amount
   names.forEach((n, i) => {
     const share = Math.floor(cents / names.length) + (i < cents % names.length ? 1 : 0);
-    if (share) addToPetList(n, "expenses", Object.assign({ amount: share / 100 }, entry));
+    if (share) addSpending(n, Object.assign({ amount: share / 100 }, entry));
   });
   spendSheet.close();
 });
@@ -3559,6 +3621,7 @@ deletePetBtn.addEventListener("click", () => {
   if (editingId && theirs.some(e => e.id === editingId)) exitEdit();
   theirs.forEach(e => deleteDoc(doc(eventsCol, e.id)).catch(onError));
   deleteDoc(doc(petsCol, petId(name))).catch(onError);
+  deleteDoc(doc(recordsCol, spendId(name))).catch(onError);
   stopSharing(name);
   moments.filter(m => m.pet.toLowerCase() === name.toLowerCase())
          .forEach(m => deleteDoc(doc(momentsCol, m.id)).catch(onError));
@@ -3742,6 +3805,7 @@ const gateError = e => {
 const notLoaded = offline => navigator.onLine
   ? "Still connecting. If this doesn't change, close any other tabs or windows with this app open, then reload." : offline;
 let stopHousehold = null;
+let oldSpendingTried = false;
 // Copies the calendar from before households into households/main, keeping the same ids. Safe to run again:
 // "copied" stays false until every document is in, and the old collections are left as they were.
 async function copyLegacy() {
@@ -3790,6 +3854,10 @@ async function openHousehold() {
       showGate(null);
       renderOwners();
       openCalendar();
+      if (hid === "main" && !snap.data().oldSpendingMoved && !oldSpendingTried) {
+        oldSpendingTried = true;
+        moveOldSpending();
+      }
     }, e => e.code === "permission-denied"
       ? showGate(currentUser.email + " was removed from this household. Try again to start your own, or sign in with another account.", ["claim", "switchAccount"])
       : gateError(e));
@@ -3907,8 +3975,9 @@ byId("downloadData").addEventListener("click", async e => {
       data[k] = (await getDocsFromServer(cols[k])).docs.map(d => ({ id: d.id, data: d.data() }));
     }));
     saveFile(JSON.stringify(data, null, 1), "application/json", "pawfully-prepared-backup-" + todayString() + ".json");
+    const vets = data.records.filter(d => !d.id.startsWith("spend-")).length;
     const n = (k, one) => data[k].length + " " + one + (data[k].length === 1 ? "" : "s");
-    msg.textContent = "Backup ready: " + [n("pets", "pet"), n("events", "event"), n("records", "vet record"), n("moments", "moment")].join(", ") + ". Check it's in your downloads.";
+    msg.textContent = "Backup ready: " + [n("pets", "pet"), n("events", "event"), vets + " vet record" + (vets === 1 ? "" : "s"), n("moments", "moment")].join(", ") + ". Check it's in your downloads.";
   } catch (err) {
     console.error(err);
     msg.textContent = "Couldn't make the backup. Check your connection and try again.";

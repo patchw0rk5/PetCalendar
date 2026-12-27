@@ -1,6 +1,6 @@
 rules_version = '2';
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
-// Covers the live calendar (events, pets, moments, records, config, grants) and the lab copy (lab-*).
+// Covers the live calendar (households and the old events, pets, moments, records, config) and the lab copy (lab-*).
 // Only the household's owners can see or change the calendar. The first person to sign in and tap
 // "Make me the owner" claims it, so claim it BEFORE publishing these rules on a new project.
 // A sitter link carries a secret key for one pet. It opens that pet's profile and events only;
@@ -20,12 +20,6 @@ service cloud.firestore {
     }
     function isOwner(prefix) {
       return verified() && request.auth.token.email.lower() in get(docPath(prefix, 'config', 'household')).data.owners;
-    }
-    // Pets this visitor holds a current key for: their saved keys that still match the owner's.
-    // It doesn't depend on the document being read, so a query for one pet can be checked against it.
-    function sitterPets(prefix) {
-      return get(docPath(prefix, 'grants', request.auth.uid)).data.keys
-        .diff(get(docPath(prefix, 'config', 'shares')).data.keys).unchangedKeys();
     }
     function onlyChanges(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
@@ -57,7 +51,8 @@ service cloud.firestore {
             || (hid == 'main' && isOwner(root == 'households' ? '' : 'lab-')
                 && request.resource.data.owners == get(docPath(root == 'households' ? '' : 'lab-', 'config', 'household')).data.owners));
       allow update: if root in ['households', 'lab-households'] && isMember(root, hid)
-        && request.resource.data.owners is list && request.resource.data.owners.size() > 0;
+        && request.resource.data.owners is list
+        && request.resource.data.owners[0] == resource.data.owners[0];   // family can't remove or replace whoever set it up
 
       match /config/shares {
         allow read, write: if isMember(root, hid);
@@ -84,25 +79,14 @@ service cloud.firestore {
         && request.resource.data.owners.size() > 0;
     }
 
-    // The current key for each shared pet
+    // Sitter links stopped opening this old copy in Dec 2026; they open households/... above
     match /{col}/shares {
       allow read, write: if col in ['config', 'lab-config'] && isOwner(prefixOf(col));
-    }
-
-    // The keys a sitter's links gave them. A wrong or old key opens nothing.
-    match /{col}/{uid} {
-      allow read, write: if col in ['grants', 'lab-grants'] && request.auth != null && request.auth.uid == uid;
     }
 
     match /{col}/{id} {
       allow read, write: if col in ['events', 'pets', 'moments', 'records', 'lab-events', 'lab-pets', 'lab-moments', 'lab-records']
         && isOwner(prefixOf(col));
-      allow read: if col in ['events', 'lab-events'] && resource.data.pet in sitterPets(prefixOf(col));
-      allow read: if col in ['pets', 'lab-pets'] && resource.data.name in sitterPets(prefixOf(col));
-      allow update: if col in ['events', 'lab-events'] && onlyChanges(['done', 'doneBy'])
-        && resource.data.pet in sitterPets(prefixOf(col));
-      allow update: if col in ['pets', 'lab-pets'] && onlyChanges(['health'])
-        && resource.data.name in sitterPets(prefixOf(col));
     }
   }
 }

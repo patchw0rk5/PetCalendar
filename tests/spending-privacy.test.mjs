@@ -102,7 +102,10 @@ async function owner(file, email = 'char@x.com', before) {
   await d.page.goto(siteOf(file) + '#finances');
   await d.page.waitForFunction(() => window.__signIn);
   await d.page.evaluate(e => window.__signIn(e), email);
-  await d.page.waitForFunction(() => !document.body.classList.contains('gated'), null, { timeout: 20000 });
+  await d.page.waitForFunction(() => {   // family are asked before opening a calendar someone else set up
+    document.querySelector('.household-choice')?.click();
+    return !document.body.classList.contains('gated');
+  }, null, { timeout: 20000 });
   await d.page.waitForFunction(() => document.getElementById('viewPet').options.length > 1, null, { timeout: 20000 });
   return d;
 }
@@ -185,7 +188,6 @@ if (OLD) {
   await o.ctx.close();
   check('OLD app: sitter phone receives spending', (await sitterPhone(OLD, 'Mochi')).includes(SECRET));
   check('OLD app: direct read of the current calendar leaks', leaks(await attack('households/main/')).length > 0);
-  check('OLD app: direct read of the pre-household calendar leaks', leaks(await attack('')).length > 0);
 }
 
 // ==== 2. The move, while a sitter who already has the old profile keeps the page open
@@ -225,7 +227,8 @@ for (const root of ['households/main/', '']) {
   const before = norm(await readAll(root + 'records'));
   const got = await attack(root);
   check(`${label}${got.length} direct requests, no spending`, !leaks(got).length, leaks(got));
-  check(label + 'the key itself works (reads the profile)', got.find(([k]) => k === 'profile p-mochi')[1].body.includes('Dr Tan'));
+  // The rules no longer let any sitter link open the old calendar
+  check(label + (root ? 'the key itself works (reads the profile)' : 'the key opens nothing'), got.find(([k]) => k === 'profile p-mochi')[1].body.includes('Dr Tan') === !!root);
   check(label + 'only its own profiles and events opened', got.filter(([k, r]) => /spending|records|list|everything|search|household/.test(k) && !k.startsWith('only') && r.status === 200).length === 0,
     got.filter(([k, r]) => /spending|records|list|everything|search|household/.test(k) && r.status === 200).map(x => x[0]));
   check(label + 'attempts to change spending did nothing', before === norm(await readAll(root + 'records')));
@@ -376,7 +379,6 @@ await re.ctx.close();
 await admin(async d => { await setDoc(doc(d, 'households/main/config/shares'), { keys: {} }); });
 const off = await attack('households/main/');
 check('a switched-off link opens nothing', off.every(([, r]) => r.status !== 200), off.filter(([, r]) => r.status === 200).map(x => x[0]));
-if (process.env.DEBUG) console.log('old calendar after Stop sharing still opens:', (await attack('')).filter(([, r]) => r.status === 200 && r.body.includes('Dr Tan')).map(x => x[0]));
 const stranger = env.authenticatedContext('bob', { email: 'bob@x.com', email_verified: true }).firestore();
 check('another owner cannot open it', await getDoc(doc(stranger, 'households/main/records/spend-p-mochi')).then(() => false, () => true));
 

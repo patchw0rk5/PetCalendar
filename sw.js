@@ -10,6 +10,12 @@ self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+// An error page must not replace the saved copy (fonts answer "opaque", which hides whether it worked)
+function keep(req, res) {
+  if (!res.ok && res.type !== "opaque") return;
+  const copy = res.clone();
+  caches.open(CACHE).then(c => c.put(req, copy));
+}
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
@@ -21,11 +27,11 @@ self.addEventListener("fetch", e => {
     isCode
       // Firebase code and fonts never change at a given address: use the saved copy first
       ? caches.match(req).then(hit => hit || fetch(req).then(res => {
-          const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res;
+          keep(req, res); return res;
         }))
       // Our own files: try the network, fall back to the saved copy
       : fetch(req).then(res => {
-          const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res;
+          keep(req, res); return res;
         }).catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

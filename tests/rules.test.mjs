@@ -51,31 +51,12 @@ test("only owners see and edit the calendar", async () => {
   }
 });
 
-test("a sitter's key opens one pet, for reading, ticking and health checks", async () => {
-  await no(setDoc(doc(visitor, "grants/anon"), { keys: { Mochi: "k1" } }));
-  await no(setDoc(doc(stranger, "grants/anon"), { keys: { Mochi: "k1" } }));
-  await ok(setDoc(doc(sitter, "grants/anon"), { keys: { Mochi: "guess", Taro: "guess" } }));
-  await no(eventsOf(sitter, "Mochi"));
-  await ok(setDoc(doc(sitter, "grants/anon"), { keys: { Mochi: "k1", Taro: "guess" } }));
-  await ok(eventsOf(sitter, "Mochi"));
-  await ok(petOf(sitter, "Mochi"));
-  await no(eventsOf(sitter, "Taro"));
-  await no(petOf(sitter, "Taro"));
-  await no(getDocs(collection(sitter, "events")));
-  await no(getDocs(query(collection(sitter, "records"), where("pet", "==", "Mochi"))));
-  await no(getDocs(query(collection(sitter, "moments"), where("pet", "==", "Mochi"))));
-  await ok(updateDoc(doc(sitter, "events/m"), { done: ["2026-12-22"], doneBy: { "2026-12-22": "Sam" } }));
-  await no(updateDoc(doc(sitter, "events/m"), { notes: "changed" }));
-  await no(updateDoc(doc(sitter, "events/m"), { pet: "Taro" }));
-  await no(updateDoc(doc(sitter, "events/t"), { done: ["2026-12-22"] }));
-  await no(deleteDoc(doc(sitter, "events/m")));
-  await ok(updateDoc(doc(sitter, "pets/p-mochi"), { health: [{ date: "2026-12-22" }] }));
-  await no(updateDoc(doc(sitter, "pets/p-mochi"), { vet: "changed" }));
-});
-
-test("a link stops working when the owner stops sharing", async () => {
-  await ok(setDoc(doc(owner, "config/shares"), { keys: {} }));
+// Sitter links open households/{id} (see households-rules.test.mjs), never this old copy, even with a key that still matches
+test("an old sitter link opens nothing here", async () => {
+  await no(setDoc(doc(sitter, "grants/anon"), { keys: { Mochi: "k1" } }));
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), "grants/anon"), { keys: { Mochi: "k1" } }));
   await no(eventsOf(sitter, "Mochi"));
   await no(petOf(sitter, "Mochi"));
-  await no(updateDoc(doc(sitter, "events/m"), { done: [] }));
+  await no(updateDoc(doc(sitter, "events/m"), { done: ["2026-12-22"] }));
+  await no(updateDoc(doc(sitter, "pets/p-mochi"), { health: [] }));
 });

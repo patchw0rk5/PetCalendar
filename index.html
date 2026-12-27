@@ -56,7 +56,7 @@
     :root { --danger-text: #ff8a80; --on-accent: #0d1622; }
   }
   * { box-sizing: border-box; }
-  body {
+  body { overflow-wrap: anywhere;
     margin: 0;
     padding: 16px;
     background: var(--bg);
@@ -394,7 +394,7 @@
                     font-size: 0.9rem; min-height: 36px; padding: 0 4px; }
   .subtabs button[aria-current="page"] { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
   @media (pointer: coarse) { .subtabs button { min-height: 40px; } }
-  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  .tabbar { overflow-wrap: normal; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
             display: flex; justify-content: center; gap: 4px;
             padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
             background: var(--bar); border-top: 1px solid var(--border);
@@ -429,6 +429,9 @@
   .gate h1 { text-align: center; margin: 0 0 var(--s5); font-size: var(--t-title); }
   .gate-form { display: flex; flex-direction: column; gap: var(--s3); }
   .gate-form .primary { align-self: stretch; min-height: 48px; font-weight: 600; margin-top: var(--s2); }
+  #householdChoices { display: grid; gap: var(--s2); }
+  #householdChoices:empty { display: none; }
+  #householdChoices button { min-height: 48px; overflow-wrap: anywhere; }
   .gate-form .link { align-self: center; min-height: 44px; }
   body.gated main, body.gated .tabbar, body.gated .fab { display: none !important; }
   #leaveApp { margin: var(--s3) 0 0; padding-left: 0; }
@@ -452,6 +455,7 @@
   #monthList li.done-row .text { text-decoration: line-through; color: var(--muted); }
   #monthList .tdot, .today-list .tdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .clamp { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  body.sitter .clamp, body.sitterhome .clamp { display: block; }   /* sitters can't tap a task open, so they see the whole note */
   details.add-more > summary { list-style: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px;
                                color: var(--accent); font-weight: 600; cursor: pointer; }
   details.add-more > summary::-webkit-details-marker { display: none; }
@@ -592,6 +596,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
       <p class="hint" id="gateText" role="status">Checking your sign-in…</p>
       <button class="primary" type="button" id="signIn" hidden>Sign in with Google</button>
       <button class="primary" type="button" id="claim" hidden>Try again</button>
+      <div id="householdChoices"></div>
       <button type="button" class="link" id="switchAccount" hidden>Use a different account</button>
     </div>
   </div>
@@ -723,7 +728,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     </details>
     <details class="add-more owner-only" id="weeklyMore" hidden><summary>+ Weekly check</summary>
     <form id="weeklyForm" class="health-form">
-      <label>Weight (<span class="unit-sym">kg</span>, optional) <input type="number" id="weeklyKg" min="0.01" max="450" step="0.01" placeholder="Weigh in a box, then take off the box"></label>
+      <label><span>Weight (<span class="unit-sym">kg</span>, optional)</span> <input type="number" id="weeklyKg" min="0.01" max="450" step="0.01" placeholder="Weigh in a box, then take off the box"></label>
       <div id="weeklyQs" class="health-qs"></div>
       <button class="primary" type="submit">Save weekly check</button>
     </form>
@@ -738,7 +743,7 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
     <svg class="weight-chart" id="weightChart" viewBox="0 0 300 120" preserveAspectRatio="none" role="img"></svg>
     <form class="weight-form owner-only" id="weightForm">
       <label>Date <input type="date" id="weightDate" required></label>
-      <label>Weight (<span class="unit-sym">kg</span>) <input type="number" id="weightKg" min="0.01" max="450" step="0.01" required placeholder="e.g. 2.15"></label>
+      <label><span>Weight (<span class="unit-sym">kg</span>)</span> <input type="number" id="weightKg" min="0.01" max="450" step="0.01" required placeholder="e.g. 2.15"></label>
       <button class="primary" type="submit">Add weight</button>
     </form>
   </details>
@@ -1058,9 +1063,9 @@ applySize(localStorage.getItem("petcalendar.size") || "100");
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInAnonymously, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
+import { getAuth, GoogleAuthProvider, signInAnonymously, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer, getDocs, getDocFromServer, runTransaction }
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer, getDocs, getDocFromServer, getCountFromServer, runTransaction, waitForPendingWrites, terminate, clearIndexedDbPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -1173,6 +1178,8 @@ function speciesOf(name) {
 function profileOf(name) {
   return petDocs.find(p => p.name.toLowerCase() === name.toLowerCase()) || {};
 }
+// A pet's name as the lists show it; older events and records may use other capitals
+const knownName = name => pets.find(p => p.toLowerCase() === name.toLowerCase()) || name;
 // Where a pet's details are kept in the database
 function petId(name) {
   return "p-" + encodeURIComponent(name.toLowerCase());
@@ -1266,6 +1273,11 @@ function openCalendar() {
     shares = snap.exists() ? (snap.data().keys || {}) : {};
     render();
   }, onError);
+
+  // In a second tab an empty calendar never reports that the database has answered, so ask it directly
+  setTimeout(() => {
+    if (!serverSeen && !events.length) getCountFromServer(eventsCol).then(() => { serverSeen = true; showStatus(""); refresh(); }, console.error);
+  }, 2000);
 
   // One-time move of events saved in this browser by the earlier version of the page.
   migrateLocalEvents();
@@ -1474,7 +1486,11 @@ function weekdayOf(ds) {
 // Birthdays and adoption days repeat yearly. Other events can repeat every N days, weeks or months,
 // and weekly events can be limited to chosen weekdays.
 function eventOnDay(ev, ds) {
-  if (TYPES[ev.type].yearly) return ds >= ev.date && ev.date.slice(5) === ds.slice(5);
+  if (TYPES[ev.type].yearly) {
+    const md = ev.date.slice(5);
+    const noLeapDay = md === "02-29" && new Date(Number(ds.slice(0, 4)), 2, 0).getDate() === 28;   // 28 Feb in other years
+    return ds >= ev.date && ds.slice(5) === (noLeapDay ? "02-28" : md);
+  }
 
   const repeat = ev.repeat || "none";
   if (repeat === "none") return ev.date === ds;
@@ -1508,7 +1524,7 @@ function eventOnDay(ev, ds) {
 function courseText(ev, ds) {
   if (ev.type !== "medication" || !ev.until || (ev.repeat || "none") === "none") return "";
   const days = [];
-  for (let d = ev.date, i = 0; d <= ev.until && i < 400; d = nextDay(d), i++) if (eventOnDay(ev, d)) days.push(d);
+  for (let d = ev.date, i = 0; d <= ev.until && i < 4000; d = nextDay(d), i++) if (eventOnDay(ev, d)) days.push(d);
   const n = days.indexOf(ds) + 1;
   if (!n) return "";
   const left = days.length - n;
@@ -1721,6 +1737,21 @@ function moreMenu(label, items) {
 }
 let selDay = todayString();   // the day whose events show under the calendar
 
+// Left open past midnight, the app moves on to the new day, so a tick never lands on yesterday
+let lastToday = todayString();
+function checkNewDay() {
+  const now = todayString();
+  if (now === lastToday) return;
+  if (selDay === lastToday) { selDay = now; viewDate = new Date(); }
+  if (!editingId && dateInput.value === lastToday) dateInput.value = now;
+  const w = document.getElementById("weightDate");
+  if (w.value === lastToday) w.value = now;
+  lastToday = now;
+  render();
+}
+setInterval(checkNewDay, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkNewDay(); render(); } });
+
 // 6. Draw the calendar.
 
 function render() {
@@ -1889,7 +1920,7 @@ function renderClients() {
       const gap = mealGap(name);
       const warn = document.createElement("small");
       warn.className = flag;
-      warn.textContent = gap ? "No meal logged for " + gap + " days" : FLAG_TEXT[flag][0];
+      warn.textContent = gap && flag !== "red" ? "No meal logged for " + gap + " days" : flagText(flag, p.species)[0];
       who.appendChild(warn);
     }
     small.textContent = [p.species, !tasks.length ? "Nothing due today" : n === tasks.length ? "All done today" : n + " of " + tasks.length + " done today"].filter(Boolean).join(" · ");
@@ -2080,7 +2111,7 @@ function foldLine(line) {
 
 // The repeat rule in calendar-file language, matching how this page repeats events
 function repeatRule(ev) {
-  if (TYPES[ev.type].yearly) return "FREQ=YEARLY";
+  if (TYPES[ev.type].yearly) return "FREQ=YEARLY" + (ev.date.endsWith("-02-29") ? ";BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1" : "");
   const r = ev.repeat || "none";
   if (r === "none") return "";
   const n = Math.max(1, ev.interval || 1);
@@ -2187,6 +2218,7 @@ const profilePhoto = document.getElementById("profilePhoto");
 const photoInput = document.getElementById("photoInput");
 const photoPreview = document.getElementById("photoPreview");
 const removePhotoBtn = document.getElementById("removePhoto");
+let photoBefore = "";           // the photo when the edit form was opened
 let photoDraft = "";            // the photo shown in the edit form, as a data URL ("" for none)
 
 // The photo in the edit form sits in a round frame: drag (or arrow keys) to move it, the slider to zoom.
@@ -2546,21 +2578,23 @@ const viewer = document.getElementById("photoViewer");
 document.getElementById("closeViewer").addEventListener("click", () => viewer.close());
 viewer.addEventListener("click", e => { if (e.target === viewer) viewer.close(); });
 
+// A photo in an edit sheet, with a ✕ to take it out
+function removablePhoto(photos, i, what, redraw) {
+  const wrap = document.createElement("div");
+  wrap.style.position = "relative";
+  wrap.appendChild(photoButton(photos[i], what + " " + (i + 1)));
+  const x = document.createElement("button");
+  x.type = "button";
+  x.textContent = "✕";
+  x.setAttribute("aria-label", "Remove " + what.toLowerCase() + " " + (i + 1));
+  x.style.cssText = "position:absolute;top:4px;right:4px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--border);";
+  x.addEventListener("click", () => { photos.splice(i, 1); redraw(); });
+  wrap.appendChild(x);
+  return wrap;
+}
 function drawMomentPreview() {
   momentPreview.innerHTML = "";
-  momentDraft.photos.forEach((src, i) => {
-    const wrap = document.createElement("div");
-    wrap.style.position = "relative";
-    wrap.appendChild(photoButton(src, "Photo " + (i + 1)));
-    const x = document.createElement("button");
-    x.type = "button";
-    x.textContent = "✕";
-    x.setAttribute("aria-label", "Remove photo " + (i + 1));
-    x.style.cssText = "position:absolute;top:4px;right:4px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--border);";
-    x.addEventListener("click", () => { momentDraft.photos.splice(i, 1); drawMomentPreview(); });
-    wrap.appendChild(x);
-    momentPreview.appendChild(wrap);
-  });
+  momentDraft.photos.forEach((_, i) => momentPreview.appendChild(removablePhoto(momentDraft.photos, i, "Photo", drawMomentPreview)));
   momentFiles.disabled = momentDraft.photos.length >= MAX_PHOTOS;
 }
 
@@ -2569,7 +2603,7 @@ function openMoment(start) {
   document.getElementById("deleteMoment").hidden = !start.id;
   momentPet.innerHTML = "";
   pets.forEach(n => momentPet.appendChild(new Option(n, n)));
-  momentPet.value = start.pet || (viewPet.value !== "all" ? viewPet.value : pets[0]);
+  momentPet.value = start.pet ? knownName(start.pet) : (viewPet.value !== "all" ? viewPet.value : pets[0]);
   document.getElementById("momentDate").value = start.date || todayString();
   document.getElementById("momentTitle").value = start.title || "";
   document.getElementById("momentNote").value = start.note || "";
@@ -2577,7 +2611,7 @@ function openMoment(start) {
   drawMomentPreview();
   momentSheet.showModal();
 }
-document.getElementById("addMoment").addEventListener("click", () => openMoment({}));
+document.getElementById("addMoment").addEventListener("click", () => pets.length ? openMoment({}) : openSheet());   // a moment needs a pet
 document.getElementById("cancelMoment").addEventListener("click", () => momentSheet.close());
 document.getElementById("deleteMoment").addEventListener("click", () => {
   if (!confirm("Delete the moment \"" + momentDraft.title + "\" and its photos? This is deleted for everyone.")) return;
@@ -2687,7 +2721,7 @@ function renderMomentPrompts() {
     const more = document.createElement("span");
     more.className = "more-txt";
     const gap = mealGap(n);
-    more.textContent = gap ? " · no meal logged for " + gap + " days" :
+    more.textContent = gap && f !== "red" ? " · no meal logged for " + gap + " days" :
       f === "due" ? " · last one " + due + " hours ago" : " · " + healthSummary(n, h);
     t.append(strong, more);
     line.append(dot, t);
@@ -2702,8 +2736,8 @@ function renderMomentPrompts() {
     .forEach(ev => {
       const years = Number(today.slice(0, 4)) - Number(ev.date.slice(0, 4));
       const what = ev.type === "birthday"
-        ? ev.pet + " turns " + years + " today 🎂"
-        : "It's " + years + " year" + (years === 1 ? "" : "s") + " since " + ev.pet + " came home 🏠";
+        ? ev.pet + (years ? " turns " + years + " today 🎂" : " was born today 🎂")
+        : !years ? ev.pet + " came home today 🏠" : "It's " + years + " year" + (years === 1 ? "" : "s") + " since " + ev.pet + " came home 🏠";
       const card = document.createElement("div");
       card.className = "card prompt-card owner-only";
       const p = document.createElement("p");
@@ -2713,7 +2747,7 @@ function renderMomentPrompts() {
       b.className = "primary";
       b.textContent = "Add a photo";
       b.addEventListener("click", () => openMoment({ pet: ev.pet, date: today, eventId: ev.id,
-        title: ev.type === "birthday" ? "Turned " + years : years + (years === 1 ? " year" : " years") + " home" }));
+        title: !years ? (ev.type === "birthday" ? "Born" : "Came home") : ev.type === "birthday" ? "Turned " + years : years + (years === 1 ? " year" : " years") + " home" }));
       card.append(p, b);
       box.appendChild(card);
     });
@@ -2731,7 +2765,7 @@ const GENERIC_CHECK = [
 const RABBIT_CHECK = [
   { key: "eating", legend: "Eating since last check", opts: [["Normal", "As usual"], ["Less", "Less or picky", "amber"], ["None", "Not eating", "red"]] },
   { key: "poop", legend: "Droppings since last check", opts: [["Normal", "Usual, round"], ["Smaller", "Fewer or smaller", "amber"],
-    ["Fur", "Strung with fur", "amber"], ["Misshapen", "Misshapen", "red"], ["None", "None", "red"], ["Diarrhoea", "Diarrhoea", "red"]] },
+    ["Fur", "Strung with fur", "amber"], ["Misshapen", "Misshapen", "red"], ["None", "No droppings", "red"], ["Diarrhoea", "Diarrhoea", "red"]] },
   { key: "energy", legend: "Energy and posture", opts: [["Normal", "Relaxed, curious"], ["Quiet", "Quieter", "amber"], ["Hunched", "Hunched or still", "red"]] },
   { key: "pee", more: true, legend: "Pee", opts: [["Normal", "Normal"], ["Straining", "Straining or outside the box", "amber"], ["Blood", "Blood in it", "red"]] },
   { key: "eyes", more: true, legend: "Eyes and nose", opts: [["Normal", "Bright, clean"], ["Runny", "Runny or sneezing", "amber"], ["Dull", "Dull or cloudy", "amber"]] },
@@ -2840,12 +2874,10 @@ function mealGap(name) {
   return days > limit ? days : 0;
 }
 function recentFlag(name) {
-  if (mealGap(name)) return "amber";
   const h = latestHealth(name);
   const y = new Date(); y.setDate(y.getDate() - 1);
-  if (!h || h.date < dateString(y.getFullYear(), y.getMonth(), y.getDate())) return null;
-  const f = flagOf(name, h);
-  return f === "green" ? null : f;
+  const f = h && h.date >= dateString(y.getFullYear(), y.getMonth(), y.getDate()) ? flagOf(name, h) : "green";
+  return f === "red" ? f : mealGap(name) ? "amber" : f === "green" ? null : f;
 }
 function latestHealth(name) {
   return (profileOf(name).health || []).slice().sort(newestFirst)[0] || null;
@@ -2874,6 +2906,7 @@ function statusLine(dotClass, title, more) {
   g.append(d, w);
   return g;
 }
+const PHONE = /\+?\d[\d -]{6,}\d/;   // the first phone number in a vet line, to tap and call
 let healthOpenKey = null, healthFormFor = null;
 function renderHealth() {
   const name = viewPet.value;
@@ -2931,7 +2964,7 @@ function renderHealth() {
         box.appendChild(ul);
       }
       const vet = profileOf(name).vet || "";
-      const phone = vet.match(/\+?\d[\d -]{6,}\d/);
+      const phone = vet.match(PHONE);
       if (phone) {
         const a = document.createElement("a");
         a.className = "call";
@@ -3020,7 +3053,7 @@ let visitDraft = null;
 function drawVisitPreview() {
   const box = document.getElementById("visitPreview");
   box.innerHTML = "";
-  visitDraft.photos.forEach((src, i) => box.appendChild(photoButton(src, "Document " + (i + 1))));
+  visitDraft.photos.forEach((_, i) => box.appendChild(removablePhoto(visitDraft.photos, i, "Document", drawVisitPreview)));
   visitFiles.disabled = visitDraft.photos.length >= 3;
 }
 function openVisit(start) {
@@ -3029,7 +3062,7 @@ function openVisit(start) {
   const sel = document.getElementById("visitPet");
   sel.innerHTML = "";
   pets.forEach(n => sel.appendChild(new Option(n, n)));
-  sel.value = start.pet || (viewPet.value !== "all" ? viewPet.value : pets[0]);
+  sel.value = start.pet ? knownName(start.pet) : (viewPet.value !== "all" ? viewPet.value : pets[0]);
   document.getElementById("visitDate").value = start.date || todayString();
   ["clinic", "reason", "diagnosis", "meds"].forEach(k =>
     document.getElementById("visit" + k.charAt(0).toUpperCase() + k.slice(1)).value = start[k] || "");
@@ -3178,10 +3211,10 @@ function openEmergency(name) {
     dt.textContent = k;
     const dd = document.createElement("dd");
     // Turn the first phone number in the vet line into a tap-to-call link
-    const phone = k === "Vet" && v.match(/\+?\d[\d ]{6,}\d/);
+    const phone = k === "Vet" && v.match(PHONE);
     if (phone) {
       const a = document.createElement("a");
-      a.href = "tel:" + phone[0].replace(/ /g, "");
+      a.href = "tel:" + phone[0].replace(/[ -]/g, "");
       a.textContent = phone[0];
       const [before, after] = [v.slice(0, phone.index), v.slice(phone.index + phone[0].length)];
       dd.append(before, a, after);
@@ -3458,9 +3491,10 @@ editProfileBtn.addEventListener("click", () => {
   const name = viewPet.value;
   if (name === "all") return;
   const p = profileOf(name);
-  PROFILE_FIELDS.forEach(f => { document.getElementById("profile-" + f.key).value = p[f.key] || ""; });
+  // Kept as defaultValue too, to tell on saving which fields were changed here
+  PROFILE_FIELDS.forEach(f => { const t = document.getElementById("profile-" + f.key); t.value = t.defaultValue = p[f.key] || ""; });
   document.getElementById("profile-microchip").parentElement.hidden = !careOf(p.species).microchip && !p.microchip;
-  photoDraft = p.photo || "";
+  photoDraft = photoBefore = p.photo || "";
   showPhotoDraft();
   profileEditingFor = name;
   renderProfile();
@@ -3484,10 +3518,10 @@ profileForm.addEventListener("submit", e => {
   const before = profileOf(name);
   const data = { name: before.name || name };
   photoDraft = croppedPhoto();
-  if ((photoDraft || "") !== (before.photo || "")) data.photo = photoDraft;
+  if (photoDraft !== photoBefore) data.photo = photoDraft;
   PROFILE_FIELDS.forEach(f => {
-    const v = document.getElementById("profile-" + f.key).value.trim();
-    if (v !== str(before[f.key])) data[f.key] = v;
+    const t = document.getElementById("profile-" + f.key);
+    if (t.value.trim() !== t.defaultValue.trim()) data[f.key] = t.value.trim();
   });
   setDoc(doc(petsCol, petId(name)), data, { merge: true }).catch(onError);
   profileEditingFor = null;
@@ -3542,6 +3576,7 @@ DAY_NAMES.forEach((name, i) => {
 let editingId = null;
 
 function resetForm() {
+  dateInput.value = todayString();
   newPetInput.value = "";
   speciesSelect.value = "";
   otherSpeciesInput.value = "";
@@ -3590,7 +3625,7 @@ function startEdit(id, ds) {
     acts.appendChild(b);
   });
   acts.hidden = false;
-  pendingPet = ev.pet;
+  pendingPet = knownName(ev.pet);
   fillPetLists();
   updateTypeOptions();
   typeSelect.value = ev.type;
@@ -3649,7 +3684,7 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     if (!typed) return;
     // If the name already exists (ignoring capitals), reuse it instead of making a duplicate
     petName = pets.find(p => p.toLowerCase() === typed.toLowerCase());
-    if (!petName && ["all", NEW_PET].includes(typed.toLowerCase())) {
+    if (!petName && (typed.toLowerCase() === "all" || /^__/.test(typed) || typed in {})) {
       alert("\"" + typed + "\" is used by the app. Please choose another name.");
       return;
     }
@@ -3670,10 +3705,9 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     interval: repeat === "none" ? 1 : Math.max(1, Math.min(99, parseInt(intervalInput.value, 10) || 1)),
     weekdays: repeat === "weekly" ? getWeekdays() : [],
     until: repeat === "none" ? "" : untilInput.value,
-    notes: notesInput.value.trim(),
-    // Keep the ticked-off days when an event is edited
-    done: (editingId && (events.find(e => e.id === editingId) || {}).done) || []
+    notes: notesInput.value.trim()
   };
+  if (!editingId) ev.done = [];
   if (ev.until && ev.until < ev.date) {
     alert("The 'repeat until' date can't be before the start date.");
     return;
@@ -3681,7 +3715,7 @@ document.getElementById("eventForm").addEventListener("submit", e => {
 
   // Save online. The calendar updates by itself once the database confirms it.
   const id = editingId || (Date.now() + "-" + Math.random().toString(36).slice(2, 7));
-  setDoc(doc(eventsCol, id), ev).catch(onError);
+  setDoc(doc(eventsCol, id), ev, { merge: true }).catch(onError);   // merged, so an edit keeps the ticks and who made them
   // Save the pet and its type (only when the pet is new, or its type was just filled in)
   let species = "";
   if (!speciesLabel.hidden) {
@@ -3693,9 +3727,12 @@ document.getElementById("eventForm").addEventListener("submit", e => {
            { name: petName, species: species }, { merge: true }).catch(onError);
   }
 
-  // Jump to the month of the new event so you can see it
-  const [y, m] = ev.date.split("-").map(Number);
-  viewDate = new Date(y, m - 1, 1);
+  // On Calendar, jump to a new event so you can see it
+  if (!editingId && document.body.dataset.tab === "calendar") {
+    selDay = firstOccurrence(ev);
+    const [y, m] = selDay.split("-").map(Number);
+    viewDate = new Date(y, m - 1, 1);
+  }
 
   pendingPet = petName;
   exitEdit();
@@ -3770,6 +3807,7 @@ function showGate(message, buttons = []) {
   byId("signInPage").hidden = message === null;
   if (message === null) return;
   hideLoader();
+  byId("householdChoices").replaceChildren();
   byId("gateText").textContent = message;
   ["signIn", "claim", "switchAccount"].forEach(id => { byId(id).hidden = !buttons.includes(id); });
 }
@@ -3777,19 +3815,19 @@ function renderOwners() {
   byId("ownersText").textContent = "Only these accounts can open this calendar. Sitters see just the pets you share with them.";
   const ul = byId("ownersList");
   ul.innerHTML = "";
-  owners.forEach(email => {
+  owners.forEach((email, i) => {
     const li = document.createElement("li");
     const span = document.createElement("span");
     span.className = "text";
     span.textContent = email + (email === currentUser.email.toLowerCase() ? " (you)" : "");
     li.appendChild(span);
-    if (owners.length > 1) {
+    if (i > 0) {   // whoever set the calendar up stays
       const rm = document.createElement("button");
       rm.type = "button";
       rm.textContent = "Remove";
       rm.addEventListener("click", () => {
         if (confirm("Remove " + email + "? They won't be able to open this calendar.")) {
-          setDoc(householdDoc, { owners: owners.filter(e => e !== email) }).catch(onError);
+          updateDoc(householdDoc, { owners: arrayRemove(email) }).catch(onError);
         }
       });
       li.appendChild(rm);
@@ -3818,13 +3856,33 @@ async function copyLegacy() {
   if (sh && sh.exists()) await setDoc(doc(db, HOUSEHOLDS, "main", "config", "shares"), sh.data());
   await updateDoc(target, { copied: true });
 }
+// Which household to open, when someone else has shared theirs: resolves to its document, or undefined to start a new one
+function askHousehold(docs, mine) {
+  showGate("Someone has shared their pets with you. Only open calendars from people you know.", ["switchAccount"]);
+  return new Promise(resolve => {
+    const add = (label, d) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "household-choice";
+      b.textContent = label;
+      b.addEventListener("click", () => { showGate("Opening your pets…"); resolve(d); });
+      byId("householdChoices").append(b);
+    };
+    docs.filter(d => !mine.includes(d)).forEach(d => add("Open " + d.data().owners[0] + "'s pets", d));
+    add(mine.length ? "Open my own pets" : "Start my own", mine[0]);
+  });
+}
 // Finds this account's household, or makes one: the old calendar's owners get it copied, everyone else starts empty
 async function findHousehold(me) {
   const found = await getDocs(query(collection(db, HOUSEHOLDS), where("owners", "array-contains", me)));
-  // shortcut: someone in several households opens "main", or else the one shared with the most people; add a switcher if that happens
-  const pick = found.docs.find(d => d.id === "main") ||
-    found.docs.slice().sort((a, b) => arr(b.data().owners).length - arr(a.data().owners).length)[0];
+  // Anyone can add any email to their own household, so one set up by someone else opens only when this person says so.
+  // Signing out forgets the choice. The rules keep whoever set a household up first in its list.
+  const docs = found.docs;   // read once: every read makes new objects
+  const mine = docs.filter(d => d.data().owners[0] === me);
+  const remembered = docs.find(d => d.id === localStorage.getItem("petcalendar.household"));
+  const pick = remembered || (docs.length > mine.length ? await askHousehold(docs, mine) : mine[0]);
   if (pick) {
+    localStorage.setItem("petcalendar.household", pick.id);
     if (pick.data().copied === false) { showGate("Moving your pets into your own space…"); await copyLegacy(); }
     return pick.id;
   }
@@ -3839,9 +3897,11 @@ async function findHousehold(me) {
   }
   const fresh = doc(collection(db, HOUSEHOLDS));
   await setDoc(fresh, { owners: [me] });
+  localStorage.setItem("petcalendar.household", fresh.id);
   return fresh.id;
 }
 async function openHousehold() {
+  if (calendarOpen) return location.reload();   // the page still holds the last household's pets
   if (stopHousehold) stopHousehold();
   stopHousehold = null;
   showGate("Opening your pets…");
@@ -3865,7 +3925,6 @@ async function openHousehold() {
 }
 if (configured && sitterPet === null) {
   showGate("Checking your sign-in…");
-  getRedirectResult(auth).catch(gateError);
   onAuthStateChanged(auth, u => {
     currentUser = u && !u.isAnonymous ? u : null;
     if (!currentUser) {
@@ -3880,19 +3939,33 @@ byId("claim").addEventListener("click", () => currentUser ? openHousehold() : lo
 byId("signIn").addEventListener("click", () => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  // Pop-ups can be blocked in home-screen apps, so those fall back to Google's page and come back
-  signInWithPopup(auth, provider)
-    .catch(e => e.code === "auth/popup-blocked" ? signInWithRedirect(auth, provider) : Promise.reject(e))
-    .catch(gateError);
+  // No fallback to Google's full page: today's browsers lose that sign-in on the way back, as the app isn't on Firebase's own address
+  signInWithPopup(auth, provider).catch(e =>
+    e.code === "auth/popup-blocked" ? showGate("Your browser blocked the Google sign-in window. Allow pop-ups for this page, or open it in your browser, then try again.", ["signIn"])
+    : ["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e.code) ? showGate("Sign in to see your pets.", ["signIn"])
+    : gateError(e));
 });
-// Reloading clears the last account's pets from the page
-const leave = () => signOut(auth).then(() => { location.hash = ""; location.reload(); }).catch(onError);
+// Reloading clears the last account's pets from the page, and the offline copy goes too, as the next person may not be family
+async function leave() {
+  try {
+    const sent = await Promise.race([waitForPendingWrites(db).then(() => true), new Promise(r => setTimeout(r, 3000, false))]);
+    if (!sent && !confirm("Some changes haven't been sent yet. Signing out now loses them. Sign out anyway?")) return;
+    await signOut(auth);
+    localStorage.removeItem("petcalendar.household");
+    localStorage.removeItem("petcalendar.pet");
+    await terminate(db);
+    // shortcut: fails while the app is open in another tab, and the copy then stays until the next sign-out
+    await clearIndexedDbPersistence(db).catch(console.error);
+    location.hash = "";
+    location.reload();
+  } catch (e) { onError(e); }
+}
 byId("switchAccount").addEventListener("click", leave);
 document.getElementById("ownerForm").addEventListener("submit", e => {
   e.preventDefault();
   const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
   if (!email || owners.includes(email)) return;
-  setDoc(householdDoc, { owners: owners.concat([email]) }).catch(onError);
+  updateDoc(householdDoc, { owners: arrayUnion(email) }).catch(onError);
   document.getElementById("ownerEmail").value = "";
 });
 
@@ -4017,6 +4090,7 @@ document.getElementById("next").addEventListener("click", () => {
   render();
 });
 document.getElementById("today").addEventListener("click", () => {
+  selDay = todayString();
   viewDate = new Date();
   viewDate.setDate(1);
   render();

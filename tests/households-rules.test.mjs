@@ -4,6 +4,7 @@ import { initializeTestEnvironment, assertSucceeds as ok, assertFails as no } fr
 import { readFileSync } from 'fs';
 import { doc, setDoc, getDoc, getDocs, updateDoc, collection, query, where, deleteDoc } from 'firebase/firestore';
 const env = await initializeTestEnvironment({ projectId: 'demo-pp', firestore: { rules: readFileSync(process.argv[2], 'utf8'), host: '127.0.0.1', port: 8080 } });
+await env.clearFirestore();
 const u = (email, uid = email) => env.authenticatedContext(uid, { email, email_verified: true }).firestore();
 const char = u('char@x.com'), fam = u('fam@x.com'), bob = u('bob@x.com'), unver = env.authenticatedContext('nv', { email: 'nv@x.com', email_verified: false }).firestore();
 const sitter = env.authenticatedContext('sit1', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
@@ -39,6 +40,7 @@ await t('bob cannot read char pet', no(getDoc(doc(bob, 'households/main/pets/p-m
 await t('char cannot read bob pet', no(getDoc(doc(char, 'households/hb/pets/p-mochi'))));
 await t('bob cannot add self to main', no(updateDoc(doc(bob, 'households/main'), { owners: ['char@x.com', 'bob@x.com'] })));
 await t('bob adds fam to own', ok(updateDoc(doc(bob, 'households/hb'), { owners: ['bob@x.com', 'fam@x.com'] })));
+await t('fam cannot remove whoever set it up', no(updateDoc(doc(fam, 'households/hb'), { owners: ['fam@x.com'] })));
 await t('cannot empty owners', no(updateDoc(doc(bob, 'households/hb'), { owners: [] })));
 await t('anon reads nothing', no(getDoc(doc(anon, 'households/main'))));
 await t('unknown collection denied', no(setDoc(doc(char, 'households/main/junk/1'), { a: 1 })));

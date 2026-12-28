@@ -3562,7 +3562,8 @@ function renderSpending() {
       return true;
     });
   }
-  const list = entries.flatMap(spendDates).sort((a, b) => b.date.localeCompare(a.date));
+  // On the same date the newest entry comes first (ids start with the time), so a cost just added isn't hidden under "See all"
+  const list = entries.flatMap(spendDates).sort((a, b) => b.date.localeCompare(a.date) || String(b.id || "").localeCompare(String(a.id || "")));
   const today = todayString();
   const sum = rows => rows.reduce((t, x) => t + x.amount, 0);
   const year = list.filter(x => x.date.startsWith(today.slice(0, 4)));

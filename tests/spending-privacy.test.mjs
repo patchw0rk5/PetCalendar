@@ -116,7 +116,7 @@ async function finances(page) {
     await pick(page, p);
     out[p] = await page.evaluate(() => {
       const m = document.getElementById('spendMore'); if (!m.hidden && m.textContent !== 'Show fewer') m.click();
-      return ['spendMonth', 'spendYear', 'spendCatList', 'spendList'].map(i => document.getElementById(i).textContent).join('|');
+      return ['spendMonth', 'spendYear', 'spendCatList', 'spendList'].map(i => [...document.getElementById(i).querySelectorAll('li')].map(l => l.textContent).sort().join() || document.getElementById(i).textContent).join('|');   // the order of same-day costs may differ
     });
   }
   await pick(page, 'all');
@@ -246,6 +246,7 @@ await fill({ spendAmount: '12.34', spendPet: 'Mochi', spendNote: SECRET + ' new'
 await save('spendForm');
 check('add', await until(async () => (await spend('p-mochi')).some(x => x.amount === 12.34)));
 await clean('add');
+check('a cost just added shows without tapping See all', await page.evaluate(t => document.getElementById('spendList').textContent.includes(t), SECRET + ' new'));
 const openRow = text => page.evaluate(t => [...document.querySelectorAll('#spendList li')].find(l => l.textContent.includes(t)).click(), text);
 await openRow(SECRET + ' new');
 await fill({ spendAmount: '20' });

@@ -37,7 +37,7 @@
 
   /* Header */
   header.top { padding: var(--s4) 0; }
-  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+  header.top .wrap { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--s4); }
   .brand { display: flex; min-height: 44px; align-items: center; gap: var(--s2); font-size: 1.25rem; font-weight: 700; color: var(--text); text-decoration: none; }
   .brand img { width: 36px; height: 36px; border-radius: 10px; }
   nav.links { display: flex; gap: var(--s5); align-items: center; }

@@ -244,6 +244,44 @@ const scenarios = {
     check('a pasted link doesn\'t push the page sideways', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     check('a course over 400 days counts every dose', (await text(page, '#monthList')).includes('Dose 2 of 502'), await text(page, '#monthList'));
   },
+  async keyboard() {
+    const { page } = await home('kb', { events: { f: { pet: 'Mochi', type: 'feeding', date: day() }, g: { pet: 'Mochi', type: 'vet', date: day() } } });
+    await page.waitForSelector('#monthList .donebox');
+    await page.locator('#monthList .donebox input').first().focus(); await page.keyboard.press('Space'); await sleep(700);
+    check('after ticking by keyboard, focus stays on that box', await page.evaluate(() => document.activeElement.type === 'checkbox' && document.activeElement.checked));
+    await page.evaluate(() => { location.hash = 'calendar'; });
+    await page.locator('#grid .cell:not(.empty)').nth(3).focus(); await page.keyboard.press('Enter');
+    check('after choosing a day by keyboard, focus stays on it', await page.evaluate(() => document.activeElement.classList.contains('sel')));
+    await page.click('#addFab');
+    check('a new event starts with a pet you have, not "Add a new pet"', await page.inputValue('#petSelect') === 'Mochi', await page.inputValue('#petSelect'));
+    if (await page.inputValue('#petSelect') !== 'Mochi') await page.selectOption('#petSelect', 'Mochi');
+    await page.selectOption('#type', 'vet'); await page.fill('#date', '2027-01-01'); await page.selectOption('#repeat', 'weekly');
+    await page.locator('#weekdayBoxes input[value="1"]').check(); await page.fill('#until', '2027-01-03'); await page.click('#submitBtn');
+    check('a repeat that would never show is refused', await until(() => page.dialogs.some(d => /never show/.test(d)), 2000), page.dialogs);
+  },
+  async printing() {
+    await put('households/pr', { owners: ['pr@x.com'] }); await put('households/pr/config/shares', { keys: { Mochi: 'K' } });
+    await put('households/pr/pets/p-mochi', { name: 'Mochi', species: 'Rabbit', habits: 'Litter trained' }); await put('households/pr/events/f', { pet: 'Mochi', type: 'feeding', date: day(), repeat: 'daily', notes: 'One cup' });
+    const s = await device(); await s.addInitScript(() => localStorage.setItem('petcalendar.theme', 'dark'));
+    await s.goto(SITE + '?sitter=Mochi&k=K&h=pr'); await s.waitForSelector('#monthList .donebox'); await s.waitForSelector('.profile-more', { state: 'attached' });
+    await s.evaluate(() => dispatchEvent(new Event('beforeprint'))); await s.emulateMedia({ media: 'print' });
+    check('a printed care sheet includes the folded parts', await s.locator('text=Litter trained').isVisible() && await s.locator('#upcomingList').isVisible());
+    check('and is dark text on white, even in dark mode', await s.evaluate(() => getComputedStyle(document.body).color.match(/\d+/g).every(c => c < 100)));
+    await s.emulateMedia({ media: 'screen' }); await s.evaluate(() => dispatchEvent(new Event('afterprint')));
+    check('the screen goes back afterwards', await s.evaluate(() => !document.getElementById('upcomingFold').open && Number(getComputedStyle(document.body).color.match(/\d+/)[0]) > 100));
+  },
+  async twoMochis() {
+    for (const [h, sp] of [['m1', 'Rabbit'], ['m2', 'Dog']]) {
+      await put('households/' + h, { owners: [h + '@x.com'] }); await put(`households/${h}/config/shares`, { keys: { Mochi: h } });
+      await put(`households/${h}/pets/p-mochi`, { name: 'Mochi', species: sp }); await put(`households/${h}/events/${h}`, { pet: 'Mochi', type: 'feeding', date: day(), repeat: 'none', done: [] });
+    }
+    const s = await device();
+    for (const h of ['m1', 'm2']) { await s.goto(`${SITE}?sitter=Mochi&k=${h}&h=${h}`); await s.waitForSelector('#monthList .donebox'); await sleep(500); }
+    await s.goto(SITE + '?sitter');
+    check('two clients with the same pet name both show', await until(async () => await s.locator('.client-tasks').count() === 2), await s.locator('.card.client').allTextContents());
+    await s.locator('.card.client', { hasText: 'Dog' }).locator('.donebox').click();
+    check('and a tick goes to the right one', await until(async () => (await read('households/m2/events/m2')).done.length === 1) && !(await read('households/m1/events/m1')).done.length);
+  },
   async signOutClears() {
     const { page } = await home('leaver', { pets: { Secretpet: { species: 'Cat', vet: 'PRIVATEVET' } } });
     await sleep(800);

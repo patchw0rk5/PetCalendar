@@ -309,7 +309,7 @@
   .flag ul { margin: 6px 0 0; padding-left: 18px; }
   .flag ul li { display: list-item; list-style: disc; min-height: 0; padding: 2px 0; border: none; }
   .flag .call { display: flex; width: fit-content; align-items: center; min-height: 44px; margin-top: 6px; padding: 0 16px; border-radius: 999px;
-                background: #d64534; color: #fff; font-weight: 700; text-decoration: none; }
+                background: #c93b2b; color: #fff; font-weight: 700; text-decoration: none; }
   .fdot.due { background: var(--accent); }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg label { flex-direction: row; align-items: center; gap: 0; color: var(--text); font-size: 0.9rem;
@@ -540,7 +540,8 @@
 
   @media print {
     body { background: #fff; }
-    .owner-only, .nav button, .remind, .donebox, #sitterNote, .tabbar, .topbar button, .topbar a { display: none !important; }
+    .owner-only, .nav button, .remind, .donebox, #sitterNote, .tabbar, .topbar button, .topbar a,
+    #removeClientBtn, #openEmergency, .fold:has(#grid), .health-form, .add-more > summary, .profile-more > summary { display: none !important; }
   }
 
   .card-head .actions button { padding: 6px 10px; font-size: 0.85rem; }
@@ -584,6 +585,17 @@ function applyTheme(t) {
 applyTheme(localStorage.getItem("petcalendar.theme") || "device");
 function applySize(v) { document.documentElement.style.fontSize = v + "%"; document.documentElement.toggleAttribute("data-big", v !== "100"); }
 applySize(localStorage.getItem("petcalendar.size") || "100");
+// On paper: light colours whatever the setting, and every fold open, as a closed one prints only its heading
+let printClosed = [];
+addEventListener("beforeprint", () => {
+  applyTheme("light");
+  printClosed = [...document.querySelectorAll("main details:not([open])")];
+  printClosed.forEach(d => { d.open = true; });
+});
+addEventListener("afterprint", () => {
+  applyTheme(localStorage.getItem("petcalendar.theme") || "device");
+  printClosed.forEach(d => { d.open = false; });
+});
 </script>
 </head>
 <body>
@@ -1542,11 +1554,16 @@ function eventOnDay(ev, ds) {
   return false;
 }
 
+const courseDays = new WeakMap();   // event -> its dose days, worked out once: long courses made every redraw slow
 // For a repeating medication with an end date: "Dose 4 of 10 · 6 left"
 function courseText(ev, ds) {
   if (ev.type !== "medication" || !ev.until || (ev.repeat || "none") === "none") return "";
-  const days = [];
-  for (let d = ev.date, i = 0; d <= ev.until && i < 4000; d = nextDay(d), i++) if (eventOnDay(ev, d)) days.push(d);
+  let days = courseDays.get(ev);
+  if (!days) {
+    days = [];
+    for (let d = ev.date, i = 0; d <= ev.until && i < 4000; d = nextDay(d), i++) if (eventOnDay(ev, d)) days.push(d);
+    courseDays.set(ev, days);
+  }
   const n = days.indexOf(ds) + 1;
   if (!n) return "";
   const left = days.length - n;
@@ -1606,6 +1623,7 @@ function doneToggle(ev, ds) {
   const box = document.createElement("input");
   box.type = "checkbox";
   box.checked = isDone(ev, ds);
+  box.dataset.key = ev.id + " " + ds;
   box.addEventListener("change", () => toggleDone(ev.id, ds, box.checked));
   const by = isDone(ev, ds) && ev.doneBy && ev.doneBy[ds];
   const t = document.createElement("span");
@@ -1632,7 +1650,8 @@ function fillPetLists() {
   add.value = NEW_PET;
   add.textContent = "➕ Add a new pet…";
   petSelect.appendChild(add);
-  if (formChoice === NEW_PET) petSelect.value = NEW_PET;
+  // "Add a new pet" is kept only while someone is filling the form in, not from before the pets had loaded
+  if (formChoice === NEW_PET && document.getElementById("formCard").open) petSelect.value = NEW_PET;
   else petSelect.value = pets.includes(formChoice) ? formChoice : (pets[0] || NEW_PET);
   updateNewPetField();
 
@@ -1776,7 +1795,13 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { ch
 
 // 6. Draw the calendar.
 
+// Redrawing replaces the lists, so put a keyboard user back on the tick box or day they were on
 function render() {
+  const key = document.activeElement?.dataset.key;
+  draw();
+  if (key) [...document.querySelectorAll("[data-key]")].find(e => e.dataset.key === key)?.focus({ preventScroll: true });
+}
+function draw() {
   if (sitterPet === null && pets.length && savedPet === null && viewPet.value) localStorage.setItem("petcalendar.pet", viewPet.value);
   document.body.dataset.allPets = viewPet.value === "all";
   document.getElementById("pickPetHint").hidden = viewPet.value !== "all";
@@ -1826,6 +1851,7 @@ function render() {
     cell.setAttribute("role", "button");
     cell.setAttribute("aria-label", niceDate(ds) + ", " + dayEvents.length + " event" + (dayEvents.length === 1 ? "" : "s"));
     cell.tabIndex = 0;
+    cell.dataset.key = ds;
 
     // Tapping a day shows its events underneath
     cell.addEventListener("click", () => { selDay = ds; render(); });
@@ -2740,7 +2766,6 @@ function renderMomentPrompts() {
     const line = document.createElement("button");
     line.type = "button";
     line.className = "alert-line";
-    line.setAttribute("role", f === "red" ? "alert" : "status");
     const dot = document.createElement("span");
     dot.className = "fdot " + f;
     const t = document.createElement("span");
@@ -3738,6 +3763,10 @@ document.getElementById("eventForm").addEventListener("submit", e => {
   if (!editingId) ev.done = [];
   if (ev.until && ev.until < ev.date) {
     alert("The 'repeat until' date can't be before the start date.");
+    return;
+  }
+  if (!eventOnDay(ev, firstOccurrence(ev))) {   // e.g. only Mondays, from a Friday until that Sunday
+    alert("This repeat has no days before its end date, so it would never show. Change the days or the end date.");
     return;
   }
 

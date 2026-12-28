@@ -16,7 +16,7 @@
 <title>Pawfully Prepared</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">   <!-- loads on the side, so a poor signal doesn't hold up the page -->
 <style>
   :root {
     --bg: #edf2f8;       /* cool paper */
@@ -730,7 +730,7 @@ addEventListener("afterprint", () => {
       </div>
       <div class="full profile-grid" id="profileFields"></div>
       <div class="full actions">
-        <button class="primary" type="submit">Save profile</button>
+        <button class="primary" type="submit" id="saveProfile">Save profile</button>
         <button type="button" id="cancelProfile">Cancel</button>
       </div>
     </form>
@@ -972,7 +972,7 @@ addEventListener("afterprint", () => {
     </ul></details>
 
     <details class="help"><summary>Health</summary><ul>
-      <li>Under <strong>Info</strong> then <strong>Health</strong>, do a 10-second daily check of eating, poops and energy. Anything unusual shows an amber or red flag, and it stays at the top of Calendar until a normal check.</li><li>Reptiles, frogs, fish and invertebrates often skip meals, so a day with no food or poops isn't flagged for them. Instead, Calendar shows a note if no meal has been logged for longer than usual (4 days for fish, 7 for invertebrates, 10 for reptiles and frogs). Ticking a Feeding event counts as a meal.</li>
+      <li>Under <strong>Info</strong> then <strong>Health</strong>, do a 10-second daily check of eating, poops and energy. Anything unusual shows an amber or red flag at the top of Today. Red stays until you save a newer check that isn't red. Amber clears after a day or two.</li><li>Reptiles, frogs, fish and invertebrates often skip meals, so a day with no food or poops isn't flagged for them. Instead, Calendar shows a note if no meal has been logged for longer than usual (4 days for fish, 7 for invertebrates, 10 for reptiles and frogs). Ticking a Feeding event counts as a meal.</li>
       <li>Record vet visits with photos of the invoice or lab results. A visit's cost goes into Spending. Tap a vet visit event, then <strong>Record this visit</strong>.</li>
       <li>Medication can have one or more times a day. Each dose gets its own tick, shows as late once its time has passed, and records when it was given and by whom. Tap "Given 8:07 am" to correct the time.</li>
       <li>Medication with an end date shows "Dose 4 of 10", and a reminder to check supplies near the end.</li>
@@ -995,7 +995,8 @@ addEventListener("afterprint", () => {
     </ul></details>
 
     <details class="help"><summary>Sharing</summary><ul>
-      <li>Only the people under <strong>Who can open this</strong> can see and change the whole calendar. Add family there by their Google email. Changes show up for everyone within a moment.</li>
+      <li>Only the people under <strong>Who can open this</strong> can see and change the whole calendar. Add family there by their Google email. Changes show up for everyone within a moment. If you remove someone, your sitter links stop working too, so send your sitters new ones.</li>
+      <li>If someone shares their pets with you, the app asks whose to open the next time you open it. To choose again later, sign out and back in.</li>
       <li>With a pet chosen at the top, tap <strong>⋯</strong> then <strong>Share with a sitter</strong> to copy a private link to a simple care sheet: that pet's profile, calendar and coming-up list. The sitter can tick Done and save health checks, and nothing else.</li>
       <li>Anyone who has the link can open it, so send it only to your sitter. <strong>Stop sharing with sitters</strong> in the same menu switches it off.</li>
     </ul></details>
@@ -1033,7 +1034,7 @@ addEventListener("afterprint", () => {
   <div class="sheet-head">
     <button type="button" class="link" id="cancelVisit">Cancel</button>
     <h2 id="visitSheetTitle">Vet visit</h2>
-    <button class="primary" type="submit" form="visitForm">Save</button>
+    <button class="primary" type="submit" form="visitForm" id="saveVisit">Save</button>
   </div>
   <form id="visitForm">
     <label>Pet <select id="visitPet"></select></label>
@@ -1113,7 +1114,7 @@ addEventListener("afterprint", () => {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInAnonymously, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer, getDocs, getDocFromServer, getCountFromServer, runTransaction, waitForPendingWrites, terminate, clearIndexedDbPersistence }
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, deleteField, getDocsFromServer, getDocs, getDocFromServer, getCountFromServer, runTransaction, writeBatch, waitForPendingWrites, terminate, clearIndexedDbPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 0. Connection to the shared online database (Firebase).
@@ -1129,7 +1130,9 @@ const firebaseConfig = {
 };
 
 const statusBox = document.getElementById("status");
+const OFFLINE = "You're offline. Changes are kept on this phone and shared when you reconnect.";
 function showStatus(message) {
+  if (!navigator.onLine) message ||= OFFLINE;   // clearing another message mustn't hide this one
   statusBox.textContent = message;
   statusBox.hidden = !message;
 }
@@ -1139,8 +1142,8 @@ document.addEventListener("submit", e => {
   f.dataset.busy = "1";
   setTimeout(() => { delete f.dataset.busy; }, 1000);
 }, true);
-addEventListener("offline", () => showStatus("You're offline. Changes are kept on this phone and shared when you reconnect."));
-addEventListener("online", () => showStatus(""));
+["offline", "online"].forEach(e => addEventListener(e, () => showStatus("")));
+showStatus("");
 function hideLoader() {
   const l = document.getElementById("loader");
   if (!l || l.classList.contains("done")) return;
@@ -1993,7 +1996,14 @@ function render() {
   draw();
   if (key) [...document.querySelectorAll("[data-key]")].find(e => e.dataset.key === key)?.focus({ preventScroll: true });
 }
+let formsFor = null;   // the pet the half-filled health and weight forms are about
 function draw() {
+  if (formsFor !== viewPet.value) {   // another pet: start afresh, or the answers would be saved to the wrong one
+    formsFor = viewPet.value;
+    ["healthForm", "weeklyForm"].forEach(id => document.getElementById(id).reset());
+    document.getElementById("moreSigns").open = false;
+    document.getElementById("weightKg").value = "";
+  }
   lastLate = lateCount();
   if (sitterPet === null && pets.length && savedPet === null && viewPet.value) localStorage.setItem("petcalendar.pet", viewPet.value);
   document.body.dataset.allPets = viewPet.value === "all";
@@ -2474,6 +2484,7 @@ const photoInput = document.getElementById("photoInput");
 const photoPreview = document.getElementById("photoPreview");
 const removePhotoBtn = document.getElementById("removePhoto");
 let photoBefore = "";           // the photo when the edit form was opened
+let photoLoading = null;        // the file being opened for the edit form
 let photoDraft = "";            // the photo shown in the edit form, as a data URL ("" for none)
 
 // The photo in the edit form sits in a round frame: drag (or arrow keys) to move it, the slider to zoom.
@@ -2554,12 +2565,14 @@ function shrinkPhoto(file, maxSide = 400, quality = 0.8) {
 photoInput.addEventListener("change", async () => {
   const file = photoInput.files[0];
   if (!file) return;
-  try {
-    photoDraft = await shrinkPhoto(file, 1200, 0.9);   // bigger for framing; cut to 400px when saved
-  } catch {
-    alert("That file couldn't be opened as a photo. Try a JPG or PNG.");
-  }
+  photoLoading = file;
+  holdSave("saveProfile", true);
+  const photo = await shrinkPhoto(file, 1200, 0.9).catch(() => "");   // bigger for framing; cut to 400px when saved
+  if (photoLoading !== file) return;   // another photo was chosen since, or another pet's profile opened
+  holdSave("saveProfile", false);
   photoInput.value = "";
+  if (!photo) return alert("That file couldn't be opened as a photo. Try a JPG or PNG.");
+  photoDraft = photo;
   showPhotoDraft(true);
 });
 
@@ -2847,10 +2860,18 @@ function removablePhoto(photos, i, what, redraw) {
   wrap.appendChild(x);
   return wrap;
 }
+// Save waits for chosen photos to be ready, or they'd be left out
+function holdSave(id, wait) {
+  const b = document.getElementById(id);
+  b.dataset.label ||= b.textContent;
+  b.disabled = !!wait;
+  b.textContent = wait ? "Adding photo…" : b.dataset.label;
+}
 function drawMomentPreview() {
   momentPreview.innerHTML = "";
   momentDraft.photos.forEach((_, i) => momentPreview.appendChild(removablePhoto(momentDraft.photos, i, "Photo", drawMomentPreview)));
-  momentFiles.disabled = momentDraft.photos.length >= MAX_PHOTOS;
+  momentFiles.disabled = momentDraft.loading || momentDraft.photos.length >= MAX_PHOTOS;
+  holdSave("saveMoment", momentDraft.loading);
 }
 
 function openMoment(start) {
@@ -2862,6 +2883,7 @@ function openMoment(start) {
   document.getElementById("momentDate").value = start.date || todayString();
   document.getElementById("momentTitle").value = start.title || "";
   document.getElementById("momentNote").value = start.note || "";
+  momentFiles.value = "";
   document.getElementById("momentSheetTitle").textContent = start.id ? "Edit moment" : "New moment";
   drawMomentPreview();
   momentSheet.showModal();
@@ -2876,13 +2898,18 @@ document.getElementById("deleteMoment").addEventListener("click", () => {
 momentSheet.addEventListener("click", e => { if (e.target === momentSheet) momentSheet.close(); });
 
 momentFiles.addEventListener("change", async () => {
+  const draft = momentDraft;   // another moment may be open by the time the photos are ready
   const room = MAX_PHOTOS - momentDraft.photos.length;
   const files = Array.from(momentFiles.files).slice(0, room);
   if (momentFiles.files.length > room) alert("A moment holds up to " + MAX_PHOTOS + " photos, so " + (room === 1 ? "1 more was" : room + " more were") + " added.");
+  draft.loading = true;
+  drawMomentPreview();
   for (const f of files) {
-    try { momentDraft.photos.push(await shrinkPhoto(f, 900, 0.7)); }
+    try { draft.photos.push(await shrinkPhoto(f, 900, 0.7)); }
     catch { alert(f.name + " couldn't be opened as a photo. Try a JPG or PNG."); }
   }
+  draft.loading = false;
+  if (draft !== momentDraft) return;
   momentFiles.value = "";
   drawMomentPreview();
 });
@@ -2958,7 +2985,7 @@ function renderMoments() {
 function renderMomentPrompts() {
   const box = document.getElementById("momentPrompts");
   box.innerHTML = "";
-  // A red or amber health check from today or yesterday stays on Today until things are normal again
+  // Pets whose health needs watching (see recentFlag), and rabbits due a check
   pets.filter(n => viewPet.value === "all" || n === viewPet.value).forEach(n => {
     const due = off("health") ? 0 : checkDue(n);
     const f = recentFlag(n) || (due ? "due" : null);
@@ -2976,7 +3003,7 @@ function renderMomentPrompts() {
     more.className = "more-txt";
     const gap = mealGap(n);
     more.textContent = gap && f !== "red" ? " · no meal logged for " + gap + " days" :
-      f === "due" ? " · last one " + due + " hours ago" : " · " + healthSummary(n, h);
+      f === "due" ? " · last one " + due + " hours ago" : " · " + healthSummary(n, h) + (isOldCheck(h) ? " · last checked " + niceDate(h.date) : "");
     t.append(strong, more);
     line.append(dot, t);
     line.addEventListener("click", () => { viewPet.value = n; location.hash = "info/health"; render(); });
@@ -3113,7 +3140,6 @@ const RABBIT_FLAG_TEXT = {
   green: FLAG_TEXT.green
 };
 const flagText = (f, species) => (isRabbit(species) ? RABBIT_FLAG_TEXT : FLAG_TEXT)[f];
-// "red" or "amber" if the latest check, from today or yesterday, wasn't normal; otherwise null
 // For slow eaters: whole days since the last meal (a normal or small meal in a check, or a ticked Feeding),
 // once that's longer than usual for this kind of pet; otherwise 0
 function mealGap(name) {
@@ -3127,11 +3153,12 @@ function mealGap(name) {
   const days = Math.round((new Date(todayString()) - new Date(last)) / 864e5);
   return days > limit ? days : 0;
 }
+const isOldCheck = h => daysBetween(h.date, todayString()) > 1;
+// The latest check's "red", until a newer check replaces it, or its "amber" if it's from today or yesterday; otherwise null
 function recentFlag(name) {
   const h = latestHealth(name);
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  const f = h && h.date >= dateString(y.getFullYear(), y.getMonth(), y.getDate()) ? flagOf(name, h) : "green";
-  return f === "red" ? f : mealGap(name) ? "amber" : f === "green" ? null : f;
+  const f = h ? flagOf(name, h) : "green";
+  return f === "red" ? f : mealGap(name) || (f === "amber" && !isOldCheck(h)) ? "amber" : null;
 }
 function latestHealth(name) {
   return (profileOf(name).health || []).slice().sort(newestFirst)[0] || null;
@@ -3309,7 +3336,8 @@ function drawVisitPreview() {
   const box = document.getElementById("visitPreview");
   box.innerHTML = "";
   visitDraft.photos.forEach((_, i) => box.appendChild(removablePhoto(visitDraft.photos, i, "Document", drawVisitPreview)));
-  visitFiles.disabled = visitDraft.photos.length >= 3;
+  visitFiles.disabled = visitDraft.loading || visitDraft.photos.length >= 3;
+  holdSave("saveVisit", visitDraft.loading);
 }
 function openVisit(start) {
   visitDraft = { id: start.id || null, eventId: start.eventId || "", photos: (start.photos || []).slice(), date: start.date || "", cost: start.cost || 0 };
@@ -3322,6 +3350,7 @@ function openVisit(start) {
   ["clinic", "reason", "diagnosis", "meds"].forEach(k =>
     document.getElementById("visit" + k.charAt(0).toUpperCase() + k.slice(1)).value = start[k] || "");
   document.getElementById("visitCost").value = start.cost || "";
+  visitFiles.value = "";
   drawVisitPreview();
   visitSheet.showModal();
 }
@@ -3334,11 +3363,17 @@ document.getElementById("deleteVisit").addEventListener("click", () => {
 });
 visitSheet.addEventListener("click", e => { if (e.target === visitSheet) visitSheet.close(); });
 visitFiles.addEventListener("change", async () => {
-  for (const f of Array.from(visitFiles.files).slice(0, 3 - visitDraft.photos.length)) {
+  const draft = visitDraft;
+  const files = Array.from(visitFiles.files).slice(0, 3 - draft.photos.length);
+  draft.loading = true;
+  drawVisitPreview();
+  for (const f of files) {
     // Documents need to stay readable, so they keep more detail than moment photos
-    try { visitDraft.photos.push(await shrinkPhoto(f, 1200, 0.7)); }
+    try { draft.photos.push(await shrinkPhoto(f, 1200, 0.7)); }
     catch { alert(f.name + " couldn't be opened as a photo. Try a JPG or PNG."); }
   }
+  draft.loading = false;
+  if (draft !== visitDraft) return;
   visitFiles.value = "";
   drawVisitPreview();
 });
@@ -3751,6 +3786,9 @@ editProfileBtn.addEventListener("click", () => {
   PROFILE_FIELDS.forEach(f => { const t = document.getElementById("profile-" + f.key); t.value = t.defaultValue = p[f.key] || ""; });
   document.getElementById("profile-microchip").parentElement.hidden = !careOf(p.species).microchip && !p.microchip;
   photoDraft = photoBefore = p.photo || "";
+  photoLoading = null;
+  photoInput.value = "";
+  holdSave("saveProfile", false);
   showPhotoDraft();
   profileEditingFor = name;
   renderProfile();
@@ -4117,8 +4155,11 @@ function renderOwners() {
       rm.type = "button";
       rm.textContent = "Remove";
       rm.addEventListener("click", () => {
-        if (confirm("Remove " + email + "? They won't be able to open this calendar.")) {
-          updateDoc(householdDoc, { owners: arrayRemove(email) }).catch(onError);
+        if (confirm("Remove " + email + "? They won't be able to open this calendar.\n\nAll your sitter links will stop working too, as " + email + " could have copied them. Send your sitters new links afterwards.")) {
+          const both = writeBatch(db);
+          both.update(householdDoc, { owners: arrayRemove(email) });
+          both.set(sharesDoc, { keys: {} });
+          both.commit().catch(onError);
         }
       });
       li.appendChild(rm);
@@ -4171,7 +4212,12 @@ async function findHousehold(me) {
   const docs = found.docs;   // read once: every read makes new objects
   const mine = docs.filter(d => d.data().owners[0] === me);
   const remembered = docs.find(d => d.id === localStorage.getItem("petcalendar.household"));
-  const pick = remembered || (docs.length > mine.length ? await askHousehold(docs, mine) : mine[0]);
+  // Someone who already has a calendar open here is asked once about each one shared with them since
+  const shared = docs.filter(d => !mine.includes(d));
+  const asked = (localStorage.getItem("petcalendar.invites") || "").split(",");
+  const invited = shared.some(d => d !== remembered && !asked.includes(d.id));
+  const pick = remembered && !invited ? remembered : shared.length ? await askHousehold(docs, mine) : mine[0];
+  localStorage.setItem("petcalendar.invites", shared.map(d => d.id).join());
   if (pick) {
     localStorage.setItem("petcalendar.household", pick.id);
     if (pick.data().copied === false) { showGate("Moving your pets into your own space…"); await copyLegacy(); }
@@ -4243,6 +4289,7 @@ async function leave() {
     if (!sent && !confirm("Some changes haven't been sent yet. Signing out now loses them. Sign out anyway?")) return;
     await signOut(auth);
     localStorage.removeItem("petcalendar.household");
+    localStorage.removeItem("petcalendar.invites");
     localStorage.removeItem("petcalendar.pet");
     await terminate(db);
     // shortcut: fails while the app is open in another tab, and the copy then stays until the next sign-out

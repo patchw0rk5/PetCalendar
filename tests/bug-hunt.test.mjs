@@ -7,7 +7,7 @@ import path from 'path';
 import http from 'http';
 const need = createRequire(path.resolve(process.env.NM || 'node_modules', 'x.js'));
 const { initializeTestEnvironment } = need('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, getDocs, updateDoc, collection } = need('firebase/firestore');
+const { doc, setDoc, getDoc, getDocs, updateDoc, collection, query, where } = need('firebase/firestore');
 const { chromium } = need('playwright');
 
 const FILE = process.argv[2] || 'index.html', ONLY = process.argv[3];
@@ -33,11 +33,14 @@ const page0 = readFileSync(FILE, 'utf8')
     window.__signIn = email => signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true })));`)
   .replace('persistentMultipleTabManager() }) });', 'persistentMultipleTabManager() }) }); connectFirestoreEmulator(db, "127.0.0.1", 8080);');
 if (!page0.includes('connectFirestoreEmulator(db') || !page0.includes('__signIn')) throw new Error('could not point the page at the emulators');
+const sw = readFileSync(path.join(path.dirname(FILE), 'sw.js'), 'utf8'), SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let hung = 0;
 let broken = true;   // the server's first answer for /flaky.js is an error, to test what the service worker keeps
 const server = http.createServer((q, r) => {
-  if (q.url === '/sw.js') return r.setHeader('content-type', 'text/javascript').end(readFileSync(path.join(path.dirname(FILE), 'sw.js')));
+  if (q.url === '/sw.js') return r.setHeader('content-type', 'text/javascript').end(sw.replace(SDK, '/sdk/'));   // Google's address can't be reached from a test
+  if (q.url === '/hang.js' && hung++) return;   // answers once, then never again, like a poor signal
   if (q.url === '/flaky.js') { r.statusCode = broken ? 503 : 200; broken = false; return r.end('x'); }
-  if (/^\/(manifest|icons)/.test(q.url)) return r.end('x');
+  if (/^\/(manifest|icons|sdk|hang)/.test(q.url)) return r.end('x');
   r.setHeader('content-type', 'text/html; charset=utf-8').end(q.url.startsWith('/blank') ? '<!DOCTYPE html>' : page0);
 }).listen(PORT);
 const browser = await chromium.launch();
@@ -458,6 +461,98 @@ const scenarios = {
       return !!(await caches.match('flaky.js'));
     });
     check('an error page is never kept as the offline copy', !kept);
+    const imports = page0.match(/https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+/g);
+    const cached = await page.evaluate(async () => (await (await caches.open('petcalendar-v1')).keys()).map(k => new URL(k.url).pathname));
+    check('Firebase\'s code is saved on the first visit, in the version the page uses', imports.length === 3 && imports.every(u => cached.includes(u.replace(SDK, '/sdk/'))), [imports, cached]);
+    const slow = await page.evaluate(async () => { await fetch('hang.js'); await new Promise(r => setTimeout(r, 300));
+      return Promise.race([fetch('hang.js').then(r => r.text()), new Promise(r => setTimeout(r, 7000, 'gave up'))]); });
+    check('a signal that never answers falls back to the saved copy', slow === 'x', slow);
+  },
+  // ---- Found in the second full read, 28 Dec 2026
+  async healthSwitch() {
+    const { page, root } = await home('hsw', { hash: '#info/health', pets: { Mochi: { species: 'Rabbit' }, Bun: { species: 'Rabbit' } } });
+    await pick(page, 'Mochi');
+    await page.evaluate(() => { document.getElementById('healthCard').open = document.getElementById('healthMore').open = document.getElementById('weightCard').open = true; });
+    await page.locator('#healthQs label', { hasText: 'Not eating' }).click();
+    await page.fill('#healthNote', 'about Mochi'); await page.fill('#weightKg', '2.1');
+    const form = () => page.evaluate(() => [document.querySelector('#healthForm [name=eating]:checked').value, document.getElementById('healthNote').value, document.getElementById('weightKg').value].join());
+    await put(root + '/pets/p-bun', { name: 'Bun', species: 'Rabbit', likes: 'hay' }); await sleep(500);
+    check('an update from another phone keeps half-filled answers', await form() === 'None,about Mochi,2.1', await form());
+    await pick(page, 'Bun');
+    check('half-filled answers don\'t follow you to another pet', await form() === 'Normal,,', await form());
+  },
+  async redStays() {
+    const old = (days, eating) => ({ species: 'Rabbit', health: [{ date: day(-days), at: Date.now() - days * 864e5, eating, poop: 'Normal', energy: 'Normal', pee: 'Normal', eyes: 'Normal', belly: 'Normal', breathing: 'Normal', signs: [], note: '', by: 'Ann' }] });
+    const { page, root } = await home('red', { pets: { Redd: old(6, 'None'), Ambr: old(6, 'Less') } });
+    const alerts = () => text(page, '#momentPrompts');
+    check('a red check stays on Today until a newer one, with its date', await until(async () => /Redd: call your .*last checked/.test(await alerts()), 3000), await alerts());
+    check('an old amber one doesn\'t', !/Ambr/.test(await alerts()), await alerts());
+    const fine = old(0, 'Normal').health[0];
+    await admin(d => updateDoc(doc(d, root + '/pets/p-redd'), { health: [...old(6, 'None').health, fine] }));
+    check('a normal check clears it', await until(async () => !/Redd/.test(await alerts())), await alerts());
+  },
+  async removeFamily() {
+    const { page, root } = await home('rmf', { data: { owners: ['rmf@x.com', 'ex@x.com'] } });
+    await put(root + '/config/shares', { keys: { Mochi: 'K1' } });
+    const asEx = as('ex@x.com');
+    await setDoc(doc(asEx, root + '/grants/ex@x.com'), { keys: { Mochi: (await getDoc(doc(asEx, root + '/config/shares'))).data().keys.Mochi } });
+    await page.click('#openSettings'); await page.locator('#ownersList li', { hasText: 'ex@x.com' }).locator('button').click();
+    check('removing family is saved', await until(async () => (await read(root)).owners.join() === 'rmf@x.com'), await read(root));
+    check('the warning says sitter links stop', page.dialogs.some(d => /sitter links will stop/.test(d)), page.dialogs);
+    check('someone removed can\'t get back in with a sitter link they saw', !await allowed(getDocs(query(collection(asEx, root + '/pets'), where('name', '==', 'Mochi')))));
+    check('no errors', !page.errors.length, page.errors);
+  },
+  async photosWait() {
+    const { page, root } = await home('pho', { hash: '#moments', pets: { Mochi: { species: 'Rabbit' }, Bun: { species: 'Rabbit' } } });
+    await pick(page, 'Mochi');
+    // each photo takes 0.4 s to open, as on an old phone
+    const jpg = Buffer.from(await page.evaluate(() => {
+      const Real = Image, src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+      window.Image = function () { const i = new Real(); Object.defineProperty(i, 'src', { get: () => src.get.call(i), set: v => setTimeout(() => src.set.call(i, v), 400) }); return i; };
+      const c = document.createElement('canvas'); c.width = c.height = 50; return c.toDataURL('image/jpeg').split(',')[1];
+    }), 'base64');
+    const files = k => Array.from({ length: k }, (_, i) => ({ name: i + '.jpg', mimeType: 'image/jpeg', buffer: jpg }));
+    await page.click('#addFab'); await page.setInputFiles('#momentFiles', files(4)); await page.click('#cancelMoment');
+    await page.click('#addFab');
+    check('a cancelled moment doesn\'t hold up the next one', await page.isEnabled('#saveMoment'));
+    await sleep(2200);
+    check('or put its photos in it', await page.locator('#momentPreview img').count() === 0, await page.locator('#momentPreview img').count());
+    await page.fill('#momentTitle', 'Beach'); await page.setInputFiles('#momentFiles', files(4));
+    await page.click('#saveMoment');   // waits until the button can be pressed
+    check('Save waits for every photo of a moment', await until(async () => (await readAll(root + '/moments'))[0]?.photos.length === 4), (await readAll(root + '/moments')).map(m => m.photos.length));
+    check('and the button says Save again', await page.textContent('#saveMoment') === 'Save');
+    await page.evaluate(() => { location.hash = 'info/health'; }); await page.click('#addFab'); await page.locator('#addMenu button', { hasText: 'Vet visit' }).click();
+    await page.fill('#visitReason', 'x'); await page.setInputFiles('#visitFiles', files(3)); await page.click('#visitSheet button[type=submit]');
+    check('and of a vet visit', await until(async () => (await readAll(root + '/records'))[0]?.photos.length === 3), (await readAll(root + '/records')).map(m => m.photos.length));
+    await page.evaluate(() => { location.hash = 'info'; });
+    await page.click('#editProfile'); await page.setInputFiles('#photoInput', files(1)); await pick(page, 'Bun'); await page.click('#editProfile'); await sleep(900);
+    check('a photo still opening doesn\'t land on another pet', await page.isHidden('#cropFrame'));
+    await page.setInputFiles('#photoInput', files(1)); await page.click('#profileForm button[type=submit]');
+    check('and Save waits for a profile photo', await until(async () => !!(await read(root + '/pets/p-bun')).photo, 3000));
+    check('no errors', !page.errors.length, page.errors);
+  },
+  async lateInvite() {
+    const { page } = await home('late', {});
+    await put('households/inviter', { owners: ['boss@x.com', 'late@x.com'] }); await put('households/inviter/pets/p-rex', { name: 'Rex' });
+    const back = async () => { await page.reload(); await until(() => page.evaluate(() => !document.body.classList.contains('gated') || !!document.querySelector('.household-choice'))); return page.locator('.household-choice').count(); };
+    check('an invite is offered to someone who already has a calendar', await back() === 2);
+    if (!await page.locator('.household-choice').count()) return;
+    await page.locator('.household-choice', { hasText: 'my own' }).click(); await open(page);
+    check('but only once', await back() === 0);
+    await put('households/inviter2', { owners: ['aunt@x.com', 'late@x.com'] });
+    check('a later invite is offered too', await back() === 3, await page.locator('.household-choice').allTextContents());
+    await page.locator('.household-choice', { hasText: 'boss' }).click(); await open(page);
+    check('and opens the pets chosen', await until(() => page.evaluate(() => [...document.getElementById('viewPet').options].some(o => o.value === 'Rex'))));
+    check('which then open by themselves', await back() === 0 && await until(() => page.evaluate(() => [...document.getElementById('viewPet').options].some(o => o.value === 'Rex'))));
+  },
+  async offlineMessage() {
+    const { page } = await home('ofm', { events: { a: { pet: 'Mochi', type: 'feeding', date: day() } } });
+    const online = on => page.evaluate(on => { Object.defineProperty(navigator, 'onLine', { value: on, configurable: true }); dispatchEvent(new Event(on ? 'online' : 'offline')); }, on);
+    await online(true); await page.context().setOffline(true); await online(false);
+    await page.locator('#monthList .donebox').first().click(); await sleep(800);
+    check('"You\'re offline" stays while offline, even after a tick', /You're offline/.test(await text(page, '#status')), await text(page, '#status'));
+    await page.context().setOffline(false); await online(true);
+    check('and goes once back online', !await text(page, '#status'), await text(page, '#status'));
   },
   // ---- Sitters, start to finish, including a hostile one
   async sitter() {

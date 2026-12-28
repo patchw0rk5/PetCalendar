@@ -106,6 +106,11 @@
   .is-done { text-decoration: line-through; color: var(--muted); }
   .full { grid-column: 1 / -1; }
   .actions { display: flex; gap: 8px; }
+  .timebox { display: flex; flex-direction: row; align-items: center; }
+  .dose { flex: 1; min-width: 0; }
+  .dose > .text { width: 100%; }
+  .dose .late { color: var(--danger-text); font-weight: 600; }
+  .dose .given { display: block; min-height: 44px; margin: -8px 0; padding: 0; text-align: left; font-size: var(--t-meta); }
   .field-title { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
   .daybox { display: flex; flex-wrap: wrap; gap: 6px; }
   .daybox label {
@@ -505,6 +510,7 @@
   .donebox input:checked::after { content: ""; width: 7px; height: 12px; margin-top: -3px; border: solid var(--card);
                                   border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
   .donebox { min-height: 44px; }
+  .donebox input:disabled { opacity: 0.4; cursor: default; }
   li.dot-only .dot { width: 10px; height: 10px; font-size: 0; }
   .alert-line { display: flex; align-items: center; gap: var(--s3); width: 100%; margin: 0 0 var(--s3); padding: var(--s2) 0;
                 border: none; background: none; text-align: left; font-size: var(--t-meta); line-height: 1.4; color: var(--text); min-height: 44px; }
@@ -827,6 +833,11 @@ addEventListener("afterprint", () => {
       <label id="untilLabel" hidden>Repeat until (optional)
         <input id="until" type="date">
       </label>
+      <div id="timesField" class="full" hidden>
+        <span class="field-title" id="timesTitle">Dose times (optional). Each time gets its own tick.</span>
+        <div class="daybox" id="timeBoxes" role="group" aria-labelledby="timesTitle"></div>
+        <button type="button" class="link" id="addTime">Add a time</button>
+      </div>
       <label class="notes-field">Notes (optional)
         <input id="notes" maxlength="80" placeholder="e.g. Dr Tan, 3pm">
       </label>
@@ -836,6 +847,19 @@ addEventListener("afterprint", () => {
 
   <button type="button" class="link sitter-only sheet-only" id="removeClientBtn">Remove from my clients</button>
 </main>
+
+<dialog class="sheet" id="doseSheet" aria-labelledby="doseTitle">
+  <div class="sheet-head">
+    <button type="button" class="link" id="cancelDose">Cancel</button>
+    <h2 id="doseTitle">When was it given?</h2>
+    <button class="primary" type="submit" form="doseForm">Save</button>
+  </div>
+  <form id="doseForm">
+    <label class="full"><span id="doseWhat"></span>
+      <input id="doseAt" type="datetime-local" required>
+    </label>
+  </form>
+</dialog>
 
 <dialog class="sheet" id="petSheet" aria-labelledby="petSheetTitle">
   <div class="sheet-head">
@@ -933,12 +957,13 @@ addEventListener("afterprint", () => {
       <li><strong>Calendar</strong> opens on today: tick off what's due under the month, and <strong>Coming up</strong> folds away the rest of the week. It lists all pets, or just the one chosen at the top.</li>
       <li>Tap the circle next to an event, on Today or under a calendar day, to mark it done. It stays on that day's list, struck through, so you can untick it. Set <strong>Done events on the calendar</strong> above to Show to keep their dots.</li>
       <li>The first time you tick Done, you're asked for your first name, so everyone can see who did each task.</li>
-      <li>Tap an event, then <strong>Add to my phone calendar</strong>, to save it to your phone or computer's calendar, with a reminder at 9am the day before. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
+      <li>Tap an event, then <strong>Add to my phone calendar</strong>, to save it to your phone or computer's calendar, with a reminder at 9am the day before, or an alert at each dose time for medication with times. Those alerts go off even if the dose is already ticked. Repeats come along with it. Google Calendar may use your own default alert instead.</li>
     </ul></details>
 
     <details class="help"><summary>Health</summary><ul>
       <li>Under <strong>Info</strong> then <strong>Health</strong>, do a 10-second daily check of eating, poops and energy. Anything unusual shows an amber or red flag, and it stays at the top of Calendar until a normal check.</li><li>Reptiles, frogs, fish and invertebrates often skip meals, so a day with no food or poops isn't flagged for them. Instead, Calendar shows a note if no meal has been logged for longer than usual (4 days for fish, 7 for invertebrates, 10 for reptiles and frogs). Ticking a Feeding event counts as a meal.</li>
       <li>Record vet visits with photos of the invoice or lab results. A visit's cost goes into Spending. Tap a vet visit event, then <strong>Record this visit</strong>.</li>
+      <li>Medication can have one or more times a day. Each dose gets its own tick, shows as late once its time has passed, and records when it was given and by whom. Tap "Given 8:07 am" to correct the time.</li>
       <li>Medication with an end date shows "Dose 4 of 10", and a reminder to check supplies near the end.</li>
       <li><strong>Emergency card</strong>, on a pet's Info tab, shows the vet (tap the number to call), allergies, today's medication, microchip and the last health check on one screen.</li>
     </ul></details>
@@ -1215,15 +1240,28 @@ const str = v => typeof v === "string" ? v : "";
 const isDay = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const arr = v => Array.isArray(v) ? v : [];
 const isPhoto = v => typeof v === "string" && v.startsWith("data:image/");
+// Dose times: "08:00" text, in order, without repeats
+const cleanTimes = v => [...new Set(arr(v).filter(t => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort();
+const isMoment = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function cleanEvent(e) {
   if (!str(e.pet).trim() || !isDay(e.date) || !TYPES[e.type]) return null;
+  const doneBy = e.doneBy && typeof e.doneBy === "object" && !Array.isArray(e.doneBy) ? e.doneBy : {};
+  // A given dose is saved in doneBy as "2026-12-28T08:00": { at, by }, because sitters may only change done and doneBy.
+  // Sorted here into day -> time -> dose
+  const given = {};
+  Object.keys(doneBy).filter(isMoment).forEach(k => {
+    const g = doneBy[k];
+    if (g && typeof g === "object") (given[k.slice(0, 10)] ||= {})[k.slice(11)] = { at: isMoment(g.at) ? g.at : "", by: str(g.by) };
+  });
   return Object.assign({}, e, {
     repeat: ["none", "daily", "weekly", "monthly"].includes(e.repeat) ? e.repeat : "none",
     interval: Math.max(1, Math.min(99, parseInt(e.interval, 10) || 1)),
     until: isDay(e.until) ? e.until : "", notes: str(e.notes),
     weekdays: arr(e.weekdays).filter(n => Number.isInteger(n) && n >= 0 && n < 7),
     done: arr(e.done).filter(isDay),
-    doneBy: e.doneBy && typeof e.doneBy === "object" && !Array.isArray(e.doneBy) ? e.doneBy : {}
+    doneBy, given, times: cleanTimes(e.times), added: str(e.added),
+    oldTimes: arr(e.oldTimes).filter(o => o && isDay(o.until)).map(o => ({ until: o.until, times: cleanTimes(o.times) }))
+                             .sort((a, b) => a.until < b.until ? -1 : 1)
   });
 }
 // List entries are only filtered, never changed, so removing one later still matches what's saved
@@ -1554,20 +1592,22 @@ function eventOnDay(ev, ds) {
   return false;
 }
 
-const courseDays = new WeakMap();   // event -> its dose days, worked out once: long courses made every redraw slow
+const courseDoses = new WeakMap();   // event -> its doses, worked out once: long courses made every redraw slow
 // For a repeating medication with an end date: "Dose 4 of 10 · 6 left"
-function courseText(ev, ds) {
+function courseText(ev, ds, t) {
   if (ev.type !== "medication" || !ev.until || (ev.repeat || "none") === "none") return "";
-  let days = courseDays.get(ev);
-  if (!days) {
-    days = [];
-    for (let d = ev.date, i = 0; d <= ev.until && i < 4000; d = nextDay(d), i++) if (eventOnDay(ev, d)) days.push(d);
-    courseDays.set(ev, days);
+  let doses = courseDoses.get(ev);
+  if (!doses) {
+    doses = [];
+    for (let d = ev.date, i = 0; d <= ev.until && i < 4000; d = nextDay(d), i++) {
+      if (eventOnDay(ev, d)) { const ts = timesOn(ev, d); doses.push(...(ts.length ? ts.map(x => d + x) : [d])); }
+    }
+    courseDoses.set(ev, doses);
   }
-  const n = days.indexOf(ds) + 1;
+  const n = doses.indexOf(ds + (t || "")) + 1;
   if (!n) return "";
-  const left = days.length - n;
-  return "Dose " + n + " of " + days.length + (left ? " · " + left + " left" : " · last dose") +
+  const left = doses.length - n;
+  return "Dose " + n + " of " + doses.length + (left ? " · " + left + " left" : " · last dose") +
          (left > 0 && left <= 3 ? " · check you have enough" : "");
 }
 
@@ -1586,9 +1626,102 @@ function repeatText(ev) {
 }
 
 // Ticking "Done" is saved per day, so a repeating event can be ticked off one day at a time.
+// A medicine with dose times is done for the day once every dose is ticked.
 function isDone(ev, ds) {
-  return Array.isArray(ev.done) && ev.done.includes(ds);
+  const doses = dosesOn(ev, ds);
+  return doses.length ? doses.every(t => givenDose(ev, ds, t)) : Array.isArray(ev.done) && ev.done.includes(ds);
 }
+// The dose times that applied on a day. Changing the times later leaves earlier days as they were.
+function timesOn(ev, ds) {
+  return ((ev.oldTimes || []).find(o => ds <= o.until) || ev).times || [];
+}
+const givenDose = (ev, ds, t) => ev.given && ev.given[ds] && ev.given[ds][t];
+// That day's doses, including any given at a time that has since been changed, so nobody gives it twice
+function dosesOn(ev, ds) {
+  return [...new Set([...timesOn(ev, ds), ...Object.keys(ev.given && ev.given[ds] || {})])].sort();
+}
+// A day's tasks to tick, late doses first and ticked ones last: one row per dose for a medicine with times, one row for anything else
+function tasksOn(list, ds) {
+  return list.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds))
+    .flatMap(ev => { const d = dosesOn(ev, ds); return d.length ? d.map(t => ({ ev, t, done: !!givenDose(ev, ds, t) })) : [{ ev, t: "", done: isDone(ev, ds) }]; })
+    .sort((a, b) => a.done - b.done || isLate(b.ev, ds, b.t) - isLate(a.ev, ds, a.t) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+}
+function nowString() {
+  const n = new Date();
+  return todayString() + "T" + String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0");
+}
+// "08:00" as "8:00 am"
+function niceTime(t) {
+  const [h, m] = t.split(":");
+  return (h % 12 || 12) + ":" + m + (h < 12 ? " am" : " pm");
+}
+// Past its time and not ticked. Doses from before the medicine was added here don't count.
+function isLate(ev, ds, t) {
+  const due = ds + "T" + t;
+  return !!t && !givenDose(ev, ds, t) && due < nowString() && due >= ev.added;
+}
+// "Given 8:07 am by Sam", "Late, due 8:00 am" or "Due 8:00 pm"
+function doseText(ev, ds, t) {
+  const g = givenDose(ev, ds, t);
+  if (g) return "Given" + (g.at ? " " + (g.at.slice(0, 10) === ds ? "" : niceDate(g.at.slice(0, 10)) + ", ") + niceTime(g.at.slice(11)) : "") + (g.by ? " by " + g.by : "");
+  return (!isLate(ev, ds, t) ? "Due " : ds === todayString() ? "Late, due " : "Not ticked, due ") + niceTime(t);
+}
+// The text of a dose row: medicine and time, then its state. A given dose's line is a button to correct the time.
+function doseBox(ev, ds, t, text) {
+  const box = document.createElement("div");
+  box.className = "dose";
+  const given = givenDose(ev, ds, t);
+  const line = document.createElement(given ? "button" : "div");
+  line.className = given ? "link given" : isLate(ev, ds, t) ? "notes late" : "notes";
+  line.textContent = doseText(ev, ds, t);
+  if (given) {
+    line.type = "button";
+    line.setAttribute("aria-label", line.textContent + ". Change the time");
+    line.addEventListener("click", () => openDose(ev, ds, t));
+  }
+  box.append(text, line);
+  return box;
+}
+// What else to save when a medicine's times change: the old times for earlier days, and today's ticks moved to the new
+// times, so a dose already given today doesn't come up as due again
+function changeTimes(ev, times) {
+  const today = todayString(), was = timesOn(ev, today);
+  if (was.join() === times.join()) return {};
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const until = dateString(y.getFullYear(), y.getMonth(), y.getDate());
+  const out = was.length ? {} : { added: nowString() };   // doses from before it had times aren't late
+  if (ev.date <= until && !ev.oldTimes.some(o => o.until === until)) out.oldTimes = ev.oldTimes.concat({ until, times: was });
+  const free = times.filter(t => !was.includes(t) && !givenDose(ev, today, t));
+  const doneBy = {};
+  if (was.length) was.filter(t => !times.includes(t) && givenDose(ev, today, t)).forEach(t => {
+    if (!free.length) return;   // it stays on today's list as an extra row
+    doneBy[today + "T" + t] = deleteField();
+    doneBy[today + "T" + free.shift()] = givenDose(ev, today, t);
+  });
+  else if (isDone(ev, today) && free.length) doneBy[today + "T" + free[0]] = { at: "", by: str(ev.doneBy[today]) };
+  if (Object.keys(doneBy).length) out.doneBy = doneBy;
+  return out;
+}
+let doseOpen = null;   // the dose whose time is being corrected
+const doseSheet = document.getElementById("doseSheet");
+const doseAt = document.getElementById("doseAt");
+function openDose(ev, ds, t) {
+  doseOpen = { id: ev.id, key: ds + "T" + t };
+  document.getElementById("doseWhat").textContent = ev.pet + "'s " + niceTime(t) + " dose, " + niceDate(ds) + (ev.notes ? " (" + ev.notes + ")" : "");
+  doseAt.min = ds + "T00:00";
+  doseAt.max = nowString();
+  doseAt.value = givenDose(ev, ds, t).at || (doseOpen.key < doseAt.max ? doseOpen.key : doseAt.max);
+  doseSheet.showModal();
+}
+document.getElementById("cancelDose").addEventListener("click", () => doseSheet.close());
+document.getElementById("doseForm").addEventListener("submit", e => {
+  e.preventDefault();
+  doseSheet.close();
+  const ev = events.find(x => x.id === doseOpen.id);
+  // Unticked on another phone meanwhile: leave it unticked
+  if (!ev || !givenDose(ev, doseOpen.key.slice(0, 10), doseOpen.key.slice(11))) return;
+  updateDoc(eventRef(ev.id), { ["doneBy." + doseOpen.key + ".at"]: doseAt.value.slice(0, 16) }).catch(onError);
+});
 // Who is using this device, so a tick can say "Done by Sam". Asked once, then remembered here.
 function myName() {
   let name = localStorage.getItem("petcalendar.me");
@@ -1607,29 +1740,35 @@ function petRef(name) {
   const h = profileOf(name)._h;
   return doc(h ? collection(db, HOUSEHOLDS, h, "pets") : petsCol, petId(name));
 }
-function toggleDone(id, ds, checked) {
+function toggleDone(id, ds, checked, t) {
   if (!configured) return;
+  const at = nowString();   // read before the name is asked for, which can take a while
   const by = checked ? myName() : "";
+  if (t) {
+    updateDoc(eventRef(id), { ["doneBy." + ds + "T" + t]: checked ? { at, by } : deleteField() }).catch(onError);
+    return;
+  }
   updateDoc(eventRef(id), {
     done: checked ? arrayUnion(ds) : arrayRemove(ds),
     ["doneBy." + ds]: by ? by : deleteField()
   }).catch(onError);
 }
 
-// A "Done" tick box for one day of an event
-function doneToggle(ev, ds) {
+// A "Done" tick box for one day of an event, or for one dose (t) of a medicine with times
+function doneToggle(ev, ds, t = "") {
   const label = document.createElement("label");
   label.className = "donebox";
   const box = document.createElement("input");
   box.type = "checkbox";
-  box.checked = isDone(ev, ds);
-  box.dataset.key = ev.id + " " + ds;
-  box.addEventListener("change", () => toggleDone(ev.id, ds, box.checked));
-  const by = isDone(ev, ds) && ev.doneBy && ev.doneBy[ds];
-  const t = document.createElement("span");
-  t.className = "lbl";
-  t.textContent = by ? "Done by " + by : "Done";
-  label.append(box, t);
+  box.checked = t ? !!givenDose(ev, ds, t) : isDone(ev, ds);
+  box.dataset.key = ev.id + " " + ds + (t && " " + t);
+  box.disabled = !!t && !box.checked && ds > todayString();   // a dose can't have been given on a later day
+  box.addEventListener("change", () => toggleDone(ev.id, ds, box.checked, t));
+  const by = !t && isDone(ev, ds) && ev.doneBy && ev.doneBy[ds];
+  const lbl = document.createElement("span");
+  lbl.className = "lbl";
+  lbl.textContent = t ? niceTime(t) + " dose given" : by ? "Done by " + by : "Done";
+  label.append(box, lbl);
   return label;
 }
 
@@ -1723,6 +1862,7 @@ otherSpeciesInput.addEventListener("input", () => updateTypeOptions());
 // and the "until" date only appears once a repeat is chosen.
 function updateRepeatFields() {
   const yearly = TYPES[typeSelect.value].yearly;
+  document.getElementById("timesField").hidden = typeSelect.value !== "medication";
   repeatLabel.hidden = yearly;
   if (yearly) repeatSelect.value = "none";
   const r = repeatSelect.value;
@@ -1745,6 +1885,34 @@ function getWeekdays() {
 function setWeekdays(list) {
   weekdayBoxes.querySelectorAll("input").forEach(c => { c.checked = list.includes(Number(c.value)); });
 }
+// Dose times for a medicine: one box per time, up to 6 a day
+const timeBoxes = document.getElementById("timeBoxes");
+const addTimeBtn = document.getElementById("addTime");
+function addTimeBox(value) {
+  const box = document.createElement("span");
+  box.className = "timebox";
+  const input = document.createElement("input");
+  input.type = "time";
+  input.value = value;
+  input.setAttribute("aria-label", "Dose time");
+  const rm = document.createElement("button");
+  rm.type = "button";
+  rm.className = "link";
+  rm.textContent = "Remove";
+  rm.setAttribute("aria-label", "Remove this dose time");
+  rm.addEventListener("click", () => { box.remove(); addTimeBtn.hidden = false; addTimeBtn.focus(); });
+  box.append(input, rm);
+  timeBoxes.appendChild(box);
+  addTimeBtn.hidden = timeBoxes.children.length >= 6;
+  return input;
+}
+function setTimes(list) {
+  timeBoxes.innerHTML = "";
+  addTimeBtn.hidden = false;
+  list.forEach(addTimeBox);
+}
+const getTimes = () => cleanTimes([...timeBoxes.querySelectorAll("input")].map(i => i.value));
+addTimeBtn.addEventListener("click", () => addTimeBox("").focus());
 typeSelect.addEventListener("change", updateRepeatFields);
 repeatSelect.addEventListener("change", updateRepeatFields);
 
@@ -1780,9 +1948,11 @@ let selDay = todayString();   // the day whose events show under the calendar
 
 // Left open past midnight, the app moves on to the new day, so a tick never lands on yesterday
 let lastToday = todayString();
+let lastLate = 0;   // redraws when a dose becomes late while the app is open
+const lateCount = () => tasksOn(events, todayString()).filter(x => isLate(x.ev, todayString(), x.t)).length;
 function checkNewDay() {
   const now = todayString();
-  if (now === lastToday) return;
+  if (now === lastToday) { if (lateCount() !== lastLate) render(); return; }
   if (selDay === lastToday) { selDay = now; viewDate = new Date(); }
   if (!editingId && dateInput.value === lastToday) dateInput.value = now;
   const w = document.getElementById("weightDate");
@@ -1802,6 +1972,7 @@ function render() {
   if (key) [...document.querySelectorAll("[data-key]")].find(e => e.dataset.key === key)?.focus({ preventScroll: true });
 }
 function draw() {
+  lastLate = lateCount();
   if (sitterPet === null && pets.length && savedPet === null && viewPet.value) localStorage.setItem("petcalendar.pet", viewPet.value);
   document.body.dataset.allPets = viewPet.value === "all";
   document.getElementById("pickPetHint").hidden = viewPet.value !== "all";
@@ -1859,8 +2030,7 @@ function draw() {
   }
 
   // The chosen day's events underneath, with done ones struck through
-  const agenda = shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, selDay))
-                      .sort((a, b) => isDone(a, selDay) - isDone(b, selDay));
+  const agenda = tasksOn(shown, selDay);
   document.getElementById("agendaTitle").textContent = selDay === today ? "Today" : niceDate(selDay);
   if (!agenda.length) {
     const li = document.createElement("li");
@@ -1868,27 +2038,28 @@ function draw() {
     li.textContent = "Nothing on this day.";
     monthList.appendChild(li);
   }
-  agenda.forEach(ev => {
+  agenda.forEach(({ ev, t, done }) => {
     const ds = selDay;
     const type = TYPES[ev.type];
     const li = document.createElement("li");
-    if (isDone(ev, ds)) li.className = "done-row";
+    if (done) li.className = "done-row";
     const dot = document.createElement("span");
     dot.className = "tdot";
     dot.style.background = type.color;
     const text = document.createElement("button");
     text.type = "button";
     text.className = "text row-open";
-    text.textContent = (viewPet.value === "all" ? ev.pet + " · " : "") + type.label;
+    text.textContent = (viewPet.value === "all" ? ev.pet + " · " : "") + type.label + (t ? " · " + niceTime(t) : "");
     text.addEventListener("click", () => { if (!document.body.matches(".sitter")) startEdit(ev.id, ds); });
-    const detail = [courseText(ev, ds) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
-    if (detail && !isDone(ev, ds)) {
+    // A given dose keeps its notes, so it's clear which medicine it was
+    const detail = done && t ? ev.notes : [courseText(ev, ds, t) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
+    if (detail && (!done || t)) {
       const notes = document.createElement("div");
       notes.className = "notes clamp";
       notes.textContent = detail;
       text.appendChild(notes);
     }
-    li.append(doneToggle(ev, ds), text, dot);
+    li.append(doneToggle(ev, ds, t), t ? doseBox(ev, ds, t, text) : text, dot);
     monthList.appendChild(li);
   });
 
@@ -1961,9 +2132,8 @@ function renderClients() {
       if (p.photo) { const img = document.createElement("img"); img.src = p.photo; img.alt = ""; face.appendChild(img); }
       else face.textContent = Array.from(name)[0].toUpperCase();
 
-      const tasks = events.filter(ev => TYPES[ev.type] && ev.pet.toLowerCase() === name.toLowerCase() && eventOnDay(ev, today))
-                          .sort((a, b) => isDone(a, today) - isDone(b, today));
-      const n = tasks.filter(ev => isDone(ev, today)).length;
+      const tasks = tasksOn(events.filter(ev => ev.pet.toLowerCase() === name.toLowerCase()), today);
+      const n = tasks.filter(x => x.done).length;
       due += tasks.length; done += n;
       const flag = recentFlag(name);
       if (flag) {
@@ -1981,16 +2151,16 @@ function renderClients() {
       if (tasks.length) {
         const ul = document.createElement("ul");
         ul.className = "client-tasks";
-        tasks.forEach(ev => {
+        tasks.forEach(({ ev, t, done }) => {
           const type = TYPES[ev.type];
           const li = document.createElement("li");
-          if (isDone(ev, today)) li.className = "done-row";
+          if (done) li.className = "done-row";
           const text = document.createElement("span");
           text.className = "text";
-          text.textContent = type.label;
-          const by = isDone(ev, today) && ev.doneBy[today];
-          const detail = isDone(ev, today) ? (by ? "Done by " + by : "")
-            : [courseText(ev, today) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
+          text.textContent = type.label + (t ? " · " + niceTime(t) : "");
+          const by = done && ev.doneBy[today];
+          const detail = done ? (t ? ev.notes : by ? "Done by " + by : "")
+            : [courseText(ev, today, t) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
           if (detail) {
             const notes = document.createElement("div");
             notes.className = "notes clamp";
@@ -2000,7 +2170,7 @@ function renderClients() {
           const dot = document.createElement("span");
           dot.className = "tdot";
           dot.style.background = type.color;
-          li.append(doneToggle(ev, today), text, dot);
+          li.append(doneToggle(ev, today, t), t ? doseBox(ev, today, t, text) : text, dot);
           ul.appendChild(li);
         });
         card.appendChild(ul);
@@ -2105,7 +2275,8 @@ function renderUpcoming(shown) {
     const text = document.createElement("span");
     text.className = "text";
     text.textContent = (viewPet.value === "all" ? item.ev.pet + " · " : "") + type.label;
-    const upDetail = [courseText(item.ev, item.ds), item.ev.notes].filter(Boolean).join(" · ");
+    const times = dosesOn(item.ev, item.ds);
+    const upDetail = [times.map(niceTime).join(", ") || courseText(item.ev, item.ds), item.ev.notes].filter(Boolean).join(" · ");
     if (upDetail) {
       const notes = document.createElement("div");
       notes.className = "notes";
@@ -2113,7 +2284,8 @@ function renderUpcoming(shown) {
       text.appendChild(notes);
     }
 
-    li.append(dot, text, doneToggle(item.ev, item.ds));
+    li.append(dot, text);
+    if (!times.length) li.append(doneToggle(item.ev, item.ds));   // doses are ticked on the day
     upcomingList.appendChild(li);
   });
 }
@@ -2121,8 +2293,8 @@ function renderUpcoming(shown) {
 // Calendar tab: first-run card, and "N of M done" for the chosen day's list
 function renderTodayList(shown) {
   const ds = selDay;
-  const due = shown.filter(ev => TYPES[ev.type] && eventOnDay(ev, ds));
-  const done = due.filter(ev => isDone(ev, ds)).length;
+  const due = tasksOn(shown, ds);
+  const done = due.filter(x => x.done).length;
   const firstRun = !pets.length && !sitterPet && serverSeen;
   document.getElementById("firstRun").hidden = !firstRun;
   viewPet.hidden = firstRun;
@@ -2210,26 +2382,33 @@ function downloadCalendarFile(ev) {
     "VERSION:2.0",
     "PRODID:-//Pawfully Prepared//EN",
     "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    "BEGIN:VEVENT",
-    "UID:" + ev.id + "@petcalendar",
-    "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
-    "DTSTART;VALUE=DATE:" + icsDate(start),
-    "DTEND;VALUE=DATE:" + icsDate(nextDay(start)),
-    "SUMMARY:" + icsText(title)
+    "METHOD:PUBLISH"
   ];
   const rule = repeatRule(ev);
-  if (rule) lines.push("RRULE:" + rule);
-  if (ev.notes) lines.push("DESCRIPTION:" + icsText(ev.notes));
-  lines.push(
-    "BEGIN:VALARM",
-    "ACTION:DISPLAY",
-    "DESCRIPTION:" + icsText("Tomorrow: " + title),
-    "TRIGGER:-PT15H",   // 15 hours before midnight = 9am the day before
-    "END:VALARM",
-    "END:VEVENT",
-    "END:VCALENDAR"
-  );
+  // One all-day entry with a reminder the day before, or one entry per dose time with an alert at that time
+  (ev.times && ev.times.length ? ev.times : [""]).forEach(t => {
+    const hms = "T" + t.replace(":", "") + "00";
+    lines.push(
+      "BEGIN:VEVENT",
+      "UID:" + ev.id + (t && "-" + t.replace(":", "")) + "@petcalendar",
+      "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+      ...(t ? ["DTSTART:" + icsDate(start) + hms, "DURATION:PT10M"]
+            : ["DTSTART;VALUE=DATE:" + icsDate(start), "DTEND;VALUE=DATE:" + icsDate(nextDay(start))]),
+      "SUMMARY:" + icsText(title)
+    );
+    // With a time of day, the end of the repeat needs one too
+    if (rule) lines.push("RRULE:" + (t ? rule.replace(/UNTIL=\d+/, "$&" + hms) : rule));
+    if (ev.notes) lines.push("DESCRIPTION:" + icsText(ev.notes));
+    lines.push(
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:" + icsText(t ? title : "Tomorrow: " + title),
+      t ? "TRIGGER:PT0M" : "TRIGGER:-PT15H",   // 15 hours before midnight = 9am the day before
+      "END:VALARM",
+      "END:VEVENT"
+    );
+  });
+  lines.push("END:VCALENDAR");
 
   saveIcs(lines, (ev.pet + "-" + type.label).replace(/[^A-Za-z0-9-]+/g, "-") + ".ics");
 }
@@ -3245,7 +3424,7 @@ function openEmergency(name) {
   img.hidden = !p.photo;
   const today = todayString();
   const meds = events.filter(ev => ev.type === "medication" && ev.pet.toLowerCase() === name.toLowerCase() && eventOnDay(ev, today))
-                     .map(ev => [ev.notes || "Medication", courseText(ev, today)].filter(Boolean).join(" · "));
+                     .map(ev => [ev.notes || "Medication", dosesOn(ev, today).map(t => (givenDose(ev, today, t) ? niceTime(t) + " dose: " : "") + doseText(ev, today, t)).join("; ") || courseText(ev, today)].filter(Boolean).join(" · "));
   const last = latestHealth(name);
   const facts = [
     ["Vet", p.vet || "Not added yet"],
@@ -3639,6 +3818,7 @@ function resetForm() {
   intervalInput.value = 1;
   untilInput.value = "";
   setWeekdays([]);
+  setTimes([]);
   updateRepeatFields();
 }
 
@@ -3688,6 +3868,7 @@ function startEdit(id, ds) {
   updateRepeatFields();
   intervalInput.value = ev.interval || 1;
   setWeekdays(ev.weekdays || []);
+  setTimes(ev.times || []);
   untilInput.value = ev.until || "";
   notesInput.value = ev.notes || "";
   formTitle.textContent = "Edit event";
@@ -3759,9 +3940,10 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     interval: repeat === "none" ? 1 : Math.max(1, Math.min(99, parseInt(intervalInput.value, 10) || 1)),
     weekdays: repeat === "weekly" ? getWeekdays() : [],
     until: repeat === "none" ? "" : untilInput.value,
-    notes: notesInput.value.trim()
+    notes: notesInput.value.trim(),
+    times: typeSelect.value === "medication" ? getTimes() : []
   };
-  if (!editingId) ev.done = [];
+  if (!editingId) { ev.done = []; ev.added = nowString(); }
   if (ev.until && ev.until < ev.date) {
     alert("The 'repeat until' date can't be before the start date.");
     return;
@@ -3770,6 +3952,9 @@ document.getElementById("eventForm").addEventListener("submit", e => {
     alert("This repeat has no days before its end date, so it would never show. Change the days or the end date.");
     return;
   }
+
+  const before = editingId && events.find(x => x.id === editingId);
+  if (before) Object.assign(ev, changeTimes(before, ev.times));
 
   // Save online. The calendar updates by itself once the database confirms it.
   const id = editingId || (Date.now() + "-" + Math.random().toString(36).slice(2, 7));

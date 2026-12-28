@@ -76,7 +76,122 @@ const pick = (page, pet) => page.evaluate(p => { const s = document.getElementBy
 const text = (page, sel) => page.locator(sel).first().textContent();
 const tapRow = (page, label) => page.locator('#monthList .row-open', { hasText: label }).first().click();
 
+const at = (hm, add = 0) => new Date(day(add) + 'T' + hm + ':00');
+const rows = page => page.$$eval('#monthList li', l => l.map(x => x.innerText.replace(/\s*\n\s*/g, ' | ')));
+const med = { pet: 'Mochi', type: 'medication', repeat: 'daily', notes: 'Gabapentin 0.1 ml' };
+
 const scenarios = {
+  async medicineTimes() {
+    const { page, root } = await home('medtimes', { at: at('15:00'), hash: '#home' });
+    await page.click('#addFab');
+    check('dose times are only offered for medicine', await page.isHidden('#timesField'));
+    await page.selectOption('#petSelect', 'Mochi'); await page.selectOption('#type', 'medication');
+    await page.selectOption('#repeat', 'daily'); await page.fill('#until', day(4)); await page.fill('#notes', med.notes);
+    for (const t of ['20:00', '08:00', '08:00', '']) { await page.click('#addTime'); if (t) await page.locator('#timeBoxes input').last().fill(t); }
+    await page.click('#submitBtn');
+    await page.waitForSelector('#monthList .donebox');
+    await until(async () => (await readAll(root + '/events')).length);
+    const id = (await readAll(root + '/events'))[0].id, saved = () => read(`${root}/events/${id}`);
+    check('times are saved in order, without repeats or empty boxes', (await saved()).times.join() === '08:00,20:00', await saved());
+    let l = await rows(page);
+    check('each dose has its own row and number', l.length === 2 && /8:00 am.*Dose 1 of 10/.test(l[0]) && /8:00 pm.*Dose 2 of 10/.test(l[1]), l);
+    check('a dose from before the medicine was added is not called late', /Due 8:00 am/.test(l[0]) && !/Late/.test(l.join()), l);
+    await page.locator('#monthList .donebox').first().click();
+    await until(async () => (await saved()).doneBy);
+    check('a tick saves when and by whom', JSON.stringify((await saved()).doneBy[day() + 'T08:00']) === JSON.stringify({ at: day() + 'T15:00', by: 'Sam' }), await saved());
+    await page.waitForSelector('.given'); l = await rows(page);
+    check('the row says so, still names the medicine, and the other dose is still due', /Due 8:00 pm/.test(l[0]) && /Gabapentin.*Given 3:00 pm by Sam/.test(l[1]) && await text(page, '#todayProgress') === '1 of 2 done', l);
+    await page.click('.given');
+    await page.fill('#doseAt', day() + 'T15:30'); await page.click('#doseSheet .primary');
+    check('a dose can\'t be given in the future', await page.isVisible('#doseSheet'));
+    await page.fill('#doseAt', day() + 'T08:07'); await page.click('#doseSheet .primary');
+    check('the time can be corrected', await until(async () => /Given 8:07 am by Sam/.test((await rows(page)).join())), await rows(page));
+    await page.clock.setFixedTime(at('20:01'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    check('an unticked dose turns late', /Late, due 8:00 pm/.test((await rows(page))[0]), await rows(page));
+    await page.locator('#monthList .donebox input').first().focus(); await page.keyboard.press('Space');
+    await until(async () => await page.locator('.given').count() === 2);
+    check('ticking by keyboard keeps focus on that dose', await page.evaluate(() => /T?20:00$/.test(document.activeElement.dataset.key)));
+    check('all doses ticked is all done', await until(async () => await text(page, '#todayProgress') === 'All done'));
+    await page.locator('#monthList li', { hasText: '8:00 am' }).locator('.donebox').click();
+    check('unticking clears only that dose', await until(async () => Object.keys((await saved()).doneBy).join() === day() + 'T20:00'), await saved());
+    check('no errors', !page.errors.length, page.errors);
+  },
+  async medicineOld() {   // medicines saved before dose times existed, and changing times later
+    const hist = { [day(-1)]: 'Ann', [day()]: 'Ann' };
+    const { page, root } = await home('medold', { at: at('12:00'), events: {
+      a: { ...med, date: day(-3), done: [day(-1), day()], doneBy: hist } } });
+    const saved = () => read(root + '/events/a');
+    const edit = async fn => { await tapRow(page, 'Medication'); await fn(); await page.click('#submitBtn'); await sleep(1100); };   // the app ignores a second save within a second
+    const goto = d => page.evaluate(d => { location.hash = 'calendar'; const c = [...document.querySelectorAll('.cell:not(.empty)')].find(x => x.querySelector('.num').textContent === String(d)); c.click(); }, d);
+    check('a medicine without times still has one tick a day', (await rows(page)).length === 1 && await text(page, '#todayProgress') === 'All done');
+    await edit(() => page.fill('#notes', 'x'));
+    check('editing it leaves its ticks alone', (await saved()).done.length === 2 && !(await saved()).oldTimes, await saved());
+    await edit(async () => { for (const t of ['08:00', '20:00']) { await page.click('#addTime'); await page.locator('#timeBoxes input').last().fill(t); } });
+    let l = await rows(page);
+    check('today\'s tick becomes the first dose', l.length === 2 && /Due 8:00 pm/.test(l[0]) && /8:00 am.*Given by Ann/.test(l[1]), l);
+    await edit(async () => { await page.locator('#timeBoxes input').first().fill('09:00'); });
+    l = await rows(page);
+    check('moving a time keeps the dose given', l.length === 2 && /Due 8:00 pm/.test(l[0]) && /9:00 am.*Given by Ann/.test(l[1]), l);
+    await edit(async () => { await page.locator('#timeBoxes button').first().click(); });
+    l = await rows(page);
+    check('removing a time still shows the dose given today', l.length === 2 && /Given by Ann/.test(l[1]), l);
+    if (new Date().getDate() > 3) {
+      await goto(new Date().getDate() - 1); l = await rows(page);
+      check('earlier days keep the one tick they had', l.length === 1 && !/am|pm/.test(l[0]) && await page.isChecked('#monthList input'), l);
+    }
+    check('no errors', !page.errors.length, page.errors);
+  },
+  async medicineDays() {
+    const { page, root } = await home('meddays', { at: at('00:10'), events: {
+      a: { ...med, date: day(-2), times: ['08:00', '20:00'], doneBy: { [day(-1) + 'T08:00']: { at: day(-1) + 'T08:03', by: 'Ann' } } },
+      bad: { ...med, date: day(), times: ['25:00', 7, null, '08:00'], oldTimes: 'x', added: 4, doneBy: { [day() + 'T08:00']: 'x', 'junk': 1, [day() + 'T09:00']: { at: 'soon', by: {} } } } } });
+    check('damaged times and doses don\'t break the app', !page.errors.length && (await rows(page)).length > 2, page.errors);
+    await admin(d => setDoc(doc(d, root + '/events/bad'), { ...med, date: '2020-01-01', repeat: 'none' }));
+    const show = async add => { await page.evaluate(() => { location.hash = 'calendar'; }); const d = new Date(day(add) + 'T00:00');
+      await page.evaluate(n => [...document.querySelectorAll('.cell:not(.empty)')].find(x => x.querySelector('.num').textContent === String(n)).click(), d.getDate()); };
+    if (new Date(day(-1) + 'T00:00').getMonth() === new Date().getMonth()) {
+      await show(-1);
+      let l = await rows(page);
+      check('yesterday\'s missed dose stays on yesterday', /Not ticked, due 8:00 pm/.test(l[0]) && /Given 8:03 am by Ann/.test(l[1]), l);
+      await page.locator('#monthList .donebox').first().click();
+      check('a dose ticked after midnight says which day', await until(async () => /Given \w+, \d+ \w+, 12:10 am by Sam/.test((await rows(page)).join())), await rows(page));
+    }
+    if (new Date(day(1) + 'T00:00').getMonth() === new Date().getMonth()) {
+      await show(1);
+      check('tomorrow\'s dose can\'t be ticked today', await page.isDisabled('#monthList input'));
+    }
+    const [dl] = await Promise.all([page.waitForEvent('download'), (async () => { await tapRow(page, 'Medication'); await page.click('#eventActions button:nth-child(2)'); })()]);
+    const ics = readFileSync(await dl.path(), 'utf8'), d0 = day(-2).replace(/-/g, '');
+    check('the phone calendar gets an alert at each dose time', ics.match(/BEGIN:VEVENT/g).length === 2 && ics.includes(`DTSTART:${d0}T080000`) && ics.includes(`DTSTART:${d0}T200000`) && ics.match(/TRIGGER:PT0M/g).length === 2, ics);
+  },
+  async medicineSitter() {
+    const { page, root } = await home('medsit', { at: at('09:00'), events: { a: { ...med, date: day(-2), times: ['08:00', '20:00'] } } });
+    await admin(d => setDoc(doc(d, root + '/config/shares'), { keys: { Mochi: 'k'.repeat(24) } }));
+    const s = await device(); await s.clock.setFixedTime(at('09:00'));
+    await s.goto(`${SITE}?sitter=Mochi&k=${'k'.repeat(24)}&h=medsit`);
+    await s.waitForSelector('#monthList .donebox');
+    check('a sitter sees the late dose', /Late, due 8:00 am/.test((await rows(s))[0]), await rows(s));
+    await s.goto(SITE + '?sitter'); await s.waitForSelector('.client-tasks .late');
+    await s.locator('.client-tasks .donebox').first().click();
+    check('a sitter\'s dose reaches the owner with the time', await until(async () => /Given 9:00 am by Sam/.test((await rows(page)).join())), await rows(page));
+    await s.click('.given'); await s.fill('#doseAt', day() + 'T08:30'); await s.click('#doseSheet .primary');
+    check('a sitter can correct the time', await until(async () => /Given 8:30 am by Sam/.test((await rows(page)).join())), await rows(page));
+    const db = as('stranger@x.com');
+    check('a stranger can\'t tick a dose', !await allowed(updateDoc(doc(db, root + '/events/a'), { [`doneBy.${day()}T20:00`]: { at: 'x', by: 'y' } })));
+    await pick(page, 'Mochi'); await page.evaluate(() => document.getElementById('openEmergency').click());
+    check('the emergency card says which doses were given', /8:00 am dose: Given 8:30 am by Sam; Due 8:00 pm/.test(await text(page, '#emergencyFacts')), await text(page, '#emergencyFacts'));
+    check('no errors', !page.errors.length && !s.errors.length, [page.errors, s.errors]);
+  },
+  async medicineOffline() {
+    const { page, root } = await home('medoff', { at: at('21:00'), events: { a: { ...med, date: day(-2), times: ['08:00', '20:00'] } } });
+    await page.context().setOffline(true);
+    await page.locator('#monthList .donebox').first().click();   // the 8 am dose, saved on this phone only
+    check('a dose ticked offline shows straight away', await until(async () => /Given 9:00 pm by Sam/.test((await rows(page)).join())), await rows(page));
+    await admin(d => updateDoc(doc(d, root + '/events/a'), { [`doneBy.${day()}T20:00`]: { at: day() + 'T20:05', by: 'Ann' } }));
+    await page.context().setOffline(false);
+    check('and joins the dose someone else ticked meanwhile', await until(async () => await text(page, '#todayProgress') === 'All done' && Object.keys((await read(root + '/events/a')).doneBy).length === 2, 30000), await read(root + '/events/a'));
+  },
   async editing() {
     const old = day(-40);
     const { page, root } = await home('editing', { events: {

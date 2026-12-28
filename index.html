@@ -198,6 +198,14 @@
   .about details.help ul { margin: 0 0 var(--s3); }
   .set-rows { display: grid; gap: var(--s2); }
   .set-rows .set-head { margin-bottom: 0; }
+  .settings .part { flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; font-size: var(--t-body); color: var(--text); cursor: pointer; }
+  .part input { appearance: none; -webkit-appearance: none; flex: none; width: 48px; height: 28px; margin: 0; padding: 3px; border: none; border-radius: 14px; background: var(--muted); cursor: pointer; }
+  .part input::before { content: ""; display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--card); transition: transform .15s; }
+  .part input:checked { background: var(--accent); }
+  .part input:checked::before { transform: translateX(20px); }
+  .part input:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .part input::before { transition: none; } }
+  @media (forced-colors: active) { .part input { appearance: auto; -webkit-appearance: auto; } }
   .set-head { font-size: 0.9rem; margin: var(--s4) 0 var(--s2); }
   .pet-btn.dragging { z-index: 2; transform: scale(1.12); opacity: 0.9; }
   .pet-btn.dragging .face { box-shadow: 0 6px 16px rgba(0,0,0,0.25); }
@@ -889,6 +897,9 @@ addEventListener("afterprint", () => {
     <label><input type="radio" name="size" value="112.5">Large</label>
     <label><input type="radio" name="size" value="125">Larger</label>
   </div>
+  <h3 class="set-head" id="partsHead">Show in the app</h3>
+  <div id="partRows" role="group" aria-labelledby="partsHead"></div>
+  <p class="hint">Switching something off only hides it on this device. Nothing is deleted.</p>
   <div class="set-rows">
     <h3 class="set-head">You</h3>
     <label>Your first name, shown when you tick a task <input id="meName" maxlength="20" autocomplete="given-name" placeholder="e.g. Char"></label>
@@ -1463,6 +1474,11 @@ const NEW_PET = "__new__";
 // Sitter view: a link like ?sitter=Mochi&k=… opens only Mochi's profile, calendar and coming-up list.
 // The key (k) is what the database checks. Once it has worked here, this phone remembers it.
 const sitterPet = new URLSearchParams(location.search).get("sitter");
+// Parts of the app this device can hide in Settings, kept apart for the owner's app and sitters' care sheets
+const PARTS = sitterPet === null ? { moments: "Moments", finances: "Finances", health: "Health checks", weight: "Weight" }
+                                 : { month: "Month calendar", upcoming: "Coming up", weight: "Weight" };
+const OFF_KEY = sitterPet === null ? "petcalendar.off" : "petcalendar.offSitter";
+const off = part => (localStorage.getItem(OFF_KEY) || "").split(",").includes(part);
 let savedPet = sitterPet !== null ? null : localStorage.getItem("petcalendar.pet");
 if (sitterPet !== null) document.getElementById("settingsTitle").textContent = "Settings";   // sitters get no owner help   // the pet chosen before the app was last closed
 if (sitterPet) {
@@ -1476,6 +1492,7 @@ if (sitterPet) {
   const cal = document.querySelector("section.card[data-tab='calendar']");
   const month = document.createElement("details");
   month.className = "card fold";
+  month.id = "monthFold";
   month.innerHTML = '<summary><h2>Month</h2><span class="summary-line">Tap a day to see its tasks</span></summary>';
   month.append(...cal.children);
   cal.remove();
@@ -1625,6 +1642,9 @@ function repeatText(ev) {
   return text;
 }
 
+// In a day's task list, plain "Repeats every day" says nothing new
+const rowRepeat = ev => { const text = repeatText(ev); return text === "Repeats every day" ? "" : text; };
+
 // Ticking "Done" is saved per day, so a repeating event can be ticked off one day at a time.
 // A medicine with dose times is done for the day once every dose is ticked.
 function isDone(ev, ds) {
@@ -1671,9 +1691,11 @@ function doseBox(ev, ds, t, text) {
   const box = document.createElement("div");
   box.className = "dose";
   const given = givenDose(ev, ds, t);
+  const late = isLate(ev, ds, t);
+  if (!given && !late) { box.append(text); return box; }   // the time is already in the title
   const line = document.createElement(given ? "button" : "div");
-  line.className = given ? "link given" : isLate(ev, ds, t) ? "notes late" : "notes";
-  line.textContent = doseText(ev, ds, t);
+  line.className = given ? "link given" : "notes late";
+  line.textContent = given ? doseText(ev, ds, t) : ds === todayString() ? "Late" : "Not ticked";
   if (given) {
     line.type = "button";
     line.setAttribute("aria-label", line.textContent + ". Change the time");
@@ -2052,7 +2074,7 @@ function draw() {
     text.textContent = (viewPet.value === "all" ? ev.pet + " · " : "") + type.label + (t ? " · " + niceTime(t) : "");
     text.addEventListener("click", () => { if (!document.body.matches(".sitter")) startEdit(ev.id, ds); });
     // A given dose keeps its notes, so it's clear which medicine it was
-    const detail = done && t ? ev.notes : [courseText(ev, ds, t) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
+    const detail = done && t ? ev.notes : [courseText(ev, ds, t) || rowRepeat(ev), ev.notes].filter(Boolean).join(" · ");
     if (detail && (!done || t)) {
       const notes = document.createElement("div");
       notes.className = "notes clamp";
@@ -2160,7 +2182,7 @@ function renderClients() {
           text.textContent = type.label + (t ? " · " + niceTime(t) : "");
           const by = done && ev.doneBy[today];
           const detail = done ? (t ? ev.notes : by ? "Done by " + by : "")
-            : [courseText(ev, today, t) || repeatText(ev), ev.notes].filter(Boolean).join(" · ");
+            : [courseText(ev, today, t) || rowRepeat(ev), ev.notes].filter(Boolean).join(" · ");
           if (detail) {
             const notes = document.createElement("div");
             notes.className = "notes clamp";
@@ -2298,7 +2320,7 @@ function renderTodayList(shown) {
   const firstRun = !pets.length && !sitterPet && serverSeen;
   document.getElementById("firstRun").hidden = !firstRun;
   viewPet.hidden = firstRun;
-  document.getElementById("upcomingFold").hidden = firstRun;
+  document.getElementById("upcomingFold").hidden = firstRun || off("upcoming");
   document.querySelector(".agenda").hidden = firstRun;
   document.getElementById("todayProgress").textContent = !due.length ? ""
     : done === due.length ? "All done" : done + " of " + due.length + " done";
@@ -2735,7 +2757,7 @@ const showKg = kg => inLb() ? Math.round(kg * 2.20462 * 100) / 100 + " lb" : kg 
 const weightCard = document.getElementById("weightCard");
 function renderWeight() {
   const name = viewPet.value;
-  weightCard.hidden = name === "all" || !name || (!careOf(speciesOf(name)).weight && !(profileOf(name).weights || []).length);
+  weightCard.hidden = name === "all" || !name || off("weight") || (!careOf(speciesOf(name)).weight && !(profileOf(name).weights || []).length);
   if (weightCard.hidden) return;
   const list = (profileOf(name).weights || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   document.getElementById("weightTitle").textContent = "Weight";
@@ -2938,7 +2960,7 @@ function renderMomentPrompts() {
   box.innerHTML = "";
   // A red or amber health check from today or yesterday stays on Today until things are normal again
   pets.filter(n => viewPet.value === "all" || n === viewPet.value).forEach(n => {
-    const due = checkDue(n);
+    const due = off("health") ? 0 : checkDue(n);
     const f = recentFlag(n) || (due ? "due" : null);
     if (!f) return;
     const h = latestHealth(n);
@@ -2960,7 +2982,7 @@ function renderMomentPrompts() {
     line.addEventListener("click", () => { viewPet.value = n; location.hash = "info/health"; render(); });
     box.appendChild(line);
   });
-  if (sitterPet) return;
+  if (sitterPet || off("moments")) return;
   const today = todayString();
   events.filter(ev => TYPES[ev.type] && TYPES[ev.type].yearly && eventOnDay(ev, today))
     .filter(ev => viewPet.value === "all" || ev.pet.toLowerCase() === viewPet.value.toLowerCase())
@@ -3143,7 +3165,8 @@ let healthOpenKey = null, healthFormFor = null;
 function renderHealth() {
   const name = viewPet.value;
   const card = document.getElementById("healthCard");
-  card.hidden = name === "all" || !name;
+  // Switched off in Settings, it still shows while there's an alert to explain
+  card.hidden = name === "all" || !name || (off("health") && !recentFlag(name));
   if (card.hidden) return;
   const species = speciesOf(name);
   const rabbit = isRabbit(species);
@@ -3845,13 +3868,14 @@ function startEdit(id, ds) {
   // What the row's ⋯ menu used to hold: photos or a visit record for that day, phone calendar, delete
   const acts = document.getElementById("eventActions");
   acts.innerHTML = "";
+  const noPhotos = off("moments") && ev.type !== "vet";
   const day = ds || ev.date;
   const linked = moments.concat(records).filter(m => m.eventId === ev.id && m.date === day).length;
   [[ev.type === "vet" ? "Record this visit" : "Add photos" + (linked ? " (" + linked + ")" : ""), () => ev.type === "vet"
       ? openVisit({ pet: ev.pet, date: day, reason: ev.notes, eventId: ev.id })
       : openMoment({ pet: ev.pet, date: day, title: TYPES[ev.type].label, eventId: ev.id })],
    ["Add to my phone calendar", () => downloadCalendarFile(ev)],
-   ["Delete event", () => deleteEvent(ev.id), true]].forEach(([t, fn, danger]) => {
+   ["Delete event", () => deleteEvent(ev.id), true]].slice(noPhotos ? 1 : 0).forEach(([t, fn, danger]) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = t;
     if (danger) b.className = "danger";
@@ -4030,6 +4054,30 @@ function applyUnits() {
   el.addEventListener("change", () => { localStorage.setItem("petcalendar." + key, el.value); applyUnits(); renderWeekdays(); render(); });
 });
 applyUnits();
+function applyParts() {
+  document.querySelectorAll(".tabbar [data-go]").forEach(b => { b.hidden = off(b.dataset.go); });
+  const month = document.getElementById("monthFold");
+  if (month) month.hidden = off("month");
+}
+if (sitterPet !== null) document.getElementById("partsHead").textContent = "Show on care sheets";
+Object.entries(PARTS).forEach(([part, name]) => {
+  const row = document.createElement("label");
+  row.className = "part";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.setAttribute("role", "switch");
+  box.checked = !off(part);
+  box.addEventListener("change", () => {
+    localStorage.setItem(OFF_KEY, Object.keys(PARTS).filter(p => p === part ? !box.checked : off(p)).join(","));
+    if (part === "month") { selDay = todayString(); viewDate = new Date(); }   // or the task list could stay on another day with no way back
+    applyParts();
+    showTab();
+    render();
+  });
+  row.append(name, box);
+  document.getElementById("partRows").appendChild(row);
+});
+applyParts();
 const themeNow = localStorage.getItem("petcalendar.theme") || "device";
 document.querySelectorAll('#themeSeg input').forEach(r => {
   r.checked = r.value === themeNow;
@@ -4221,7 +4269,7 @@ function showTab() {
   const raw = location.hash.slice(1);
   if (OLD_TABS[raw]) { history.replaceState(null, "", "#" + OLD_TABS[raw]); return showTab(); }
   let [first, sub] = raw.split("/");
-  const tab = TAB_TITLES[first] ? first : "home";
+  const tab = TAB_TITLES[first] && !off(first) ? first : "home";
   document.body.dataset.sub = tab === "info" ? (sub === "health" ? "health" : "info") : "";
   document.querySelectorAll(".subtabs [data-sub-go]").forEach(b => {
     if (b.dataset.subGo === document.body.dataset.sub) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
@@ -4257,8 +4305,9 @@ document.getElementById("addFab").addEventListener("click", () => {
   if (tab === "info" && document.body.dataset.sub === "health" && viewPet.value !== "all") {
     if (!addMenu.hidden) { addMenu.hidden = true; return; }
     addMenu.innerHTML = "";
-    const items = [["Health check", () => { openFold("healthCard"); document.getElementById("healthMore").open = true; }]];
-    if (!document.getElementById("weeklyMore").hidden) items.push(["Weekly check", () => { openFold("healthCard"); document.getElementById("weeklyMore").open = true; }]);
+    const noChecks = byId("healthCard").hidden;
+    const items = noChecks ? [] : [["Health check", () => { openFold("healthCard"); document.getElementById("healthMore").open = true; }]];
+    if (!noChecks && !document.getElementById("weeklyMore").hidden) items.push(["Weekly check", () => { openFold("healthCard"); document.getElementById("weeklyMore").open = true; }]);
     if (!weightCard.hidden) items.push(["Weight", () => openFold("weightCard", "weightKg")]);
     items.push(["Vet visit", () => openVisit({ pet: viewPet.value })]);
     items.forEach(([t, fn]) => {

@@ -80,7 +80,41 @@ const at = (hm, add = 0) => new Date(day(add) + 'T' + hm + ':00');
 const rows = page => page.$$eval('#monthList li', l => l.map(x => x.innerText.replace(/\s*\n\s*/g, ' | ')));
 const med = { pet: 'Mochi', type: 'medication', repeat: 'daily', notes: 'Gabapentin 0.1 ml' };
 
+const flip = async (page, name) => { await page.click('#openSettings'); await page.locator('.part', { hasText: name }).click(); await page.click('#closeSettings'); };
+const seen = (page, sel) => page.locator(sel).first().isVisible();
+
 const scenarios = {
+  async partsOwner() {
+    const amber = { date: day(), at: Date.now(), eating: 'Less', poop: 'Normal', energy: 'Normal', note: '', by: 'Ann' };
+    const { page, root } = await home('partsowner', { hash: '#finances',
+      pets: { Mochi: { species: 'Rabbit', health: [{ ...amber, eating: 'Normal', date: day(-1), at: Date.now() - 20 * 36e5 }], weights: [{ date: day(), kg: 2 }] }, Bun: { species: 'Rabbit', health: [amber] } },
+      events: { f: { pet: 'Mochi', type: 'feeding', date: day(-1), repeat: 'daily', notes: 'Hay' }, b: { pet: 'Mochi', type: 'birthday', date: day().replace(/^\d+/, y => y - 2) } } });
+    const tabs = () => page.$$eval('.tabbar button', l => l.filter(b => b.offsetWidth).map(b => b.dataset.go).join());
+    await flip(page, 'Finances');
+    check('switching off the open tab goes to Today', await page.evaluate(() => document.body.dataset.tab) === 'home' && await tabs() === 'home,calendar,info,moments', await tabs());
+    check('everything else starts on: birthday photo and check reminder show', /turns 2/.test(await text(page, '#momentPrompts')) && /Mochi: health check due/.test(await text(page, '#momentPrompts')), await text(page, '#momentPrompts'));
+    for (const p of ['Moments', 'Health checks', 'Weight']) await flip(page, p);
+    const prompts = await text(page, '#momentPrompts');
+    check('off: no photo prompt or check reminder, but the amber alert stays', !/turns 2|due/.test(prompts) && /Bun: /.test(prompts), prompts);
+    check('a daily task no longer says it repeats every day', !/Repeats/.test((await rows(page)).join()) && /Hay/.test((await rows(page)).join()), await rows(page));
+    await tapRow(page, 'Feeding');
+    check('a task offers no photos, and still can be deleted', await page.$$eval('#eventActions button', l => l.map(b => b.textContent).join()) === 'Add to my phone calendar,Delete event');
+    await page.click('#cancelEdit');
+    await pick(page, 'Mochi'); await page.evaluate(() => { location.hash = 'info/health'; });
+    await page.waitForSelector('#visitsCard');
+    check('Health keeps vet visits only', !await seen(page, '#healthCard') && !await seen(page, '#weightCard') && await seen(page, '#visitsCard'));
+    await page.click('#addFab');
+    check('+ offers only a vet visit there', await text(page, '#addMenu') === 'Vet visit', await text(page, '#addMenu'));
+    await page.click('#addFab');
+    await pick(page, 'Bun');
+    check('an alert can still be opened and read', await seen(page, '#healthCard'));
+    await page.reload(); await open(page);
+    check('the choice is remembered', await until(async () => await tabs() === 'home,calendar,info'), await tabs());
+    check('nothing was deleted', (await read(root + '/pets/p-mochi')).weights.length === 1);
+    await flip(page, 'Moments'); await flip(page, 'Finances');
+    check('switching back on brings the tabs back', await tabs() === 'home,calendar,info,moments,finances', await tabs());
+    check('no errors', !page.errors.length, page.errors);
+  },
   async medicineTimes() {
     const { page, root } = await home('medtimes', { at: at('15:00'), hash: '#home' });
     await page.click('#addFab');
@@ -95,12 +129,12 @@ const scenarios = {
     check('times are saved in order, without repeats or empty boxes', (await saved()).times.join() === '08:00,20:00', await saved());
     let l = await rows(page);
     check('each dose has its own row and number', l.length === 2 && /8:00 am.*Dose 1 of 10/.test(l[0]) && /8:00 pm.*Dose 2 of 10/.test(l[1]), l);
-    check('a dose from before the medicine was added is not called late', /Due 8:00 am/.test(l[0]) && !/Late/.test(l.join()), l);
+    check('a dose from before the medicine was added is not called late', /8:00 am/.test(l[0]) && !/Late/.test(l.join()), l);
     await page.locator('#monthList .donebox').first().click();
     await until(async () => (await saved()).doneBy);
     check('a tick saves when and by whom', JSON.stringify((await saved()).doneBy[day() + 'T08:00']) === JSON.stringify({ at: day() + 'T15:00', by: 'Sam' }), await saved());
     await page.waitForSelector('.given'); l = await rows(page);
-    check('the row says so, still names the medicine, and the other dose is still due', /Due 8:00 pm/.test(l[0]) && /Gabapentin.*Given 3:00 pm by Sam/.test(l[1]) && await text(page, '#todayProgress') === '1 of 2 done', l);
+    check('the row says so, still names the medicine, and the other dose is still due', /8:00 pm/.test(l[0]) && !/Given|Late/.test(l[0]) && /Gabapentin.*Given 3:00 pm by Sam/.test(l[1]) && await text(page, '#todayProgress') === '1 of 2 done', l);
     await page.click('.given');
     await page.fill('#doseAt', day() + 'T15:30'); await page.click('#doseSheet .primary');
     check('a dose can\'t be given in the future', await page.isVisible('#doseSheet'));
@@ -108,7 +142,7 @@ const scenarios = {
     check('the time can be corrected', await until(async () => /Given 8:07 am by Sam/.test((await rows(page)).join())), await rows(page));
     await page.clock.setFixedTime(at('20:01'));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    check('an unticked dose turns late', /Late, due 8:00 pm/.test((await rows(page))[0]), await rows(page));
+    check('an unticked dose turns late', /8:00 pm.*Late/.test((await rows(page))[0]), await rows(page));
     await page.locator('#monthList .donebox input').first().focus(); await page.keyboard.press('Space');
     await until(async () => await page.locator('.given').count() === 2);
     check('ticking by keyboard keeps focus on that dose', await page.evaluate(() => /T?20:00$/.test(document.activeElement.dataset.key)));
@@ -129,10 +163,10 @@ const scenarios = {
     check('editing it leaves its ticks alone', (await saved()).done.length === 2 && !(await saved()).oldTimes, await saved());
     await edit(async () => { for (const t of ['08:00', '20:00']) { await page.click('#addTime'); await page.locator('#timeBoxes input').last().fill(t); } });
     let l = await rows(page);
-    check('today\'s tick becomes the first dose', l.length === 2 && /Due 8:00 pm/.test(l[0]) && /8:00 am.*Given by Ann/.test(l[1]), l);
+    check('today\'s tick becomes the first dose', l.length === 2 && /8:00 pm/.test(l[0]) && !/Given/.test(l[0]) && /8:00 am.*Given by Ann/.test(l[1]), l);
     await edit(async () => { await page.locator('#timeBoxes input').first().fill('09:00'); });
     l = await rows(page);
-    check('moving a time keeps the dose given', l.length === 2 && /Due 8:00 pm/.test(l[0]) && /9:00 am.*Given by Ann/.test(l[1]), l);
+    check('moving a time keeps the dose given', l.length === 2 && /8:00 pm/.test(l[0]) && !/Given/.test(l[0]) && /9:00 am.*Given by Ann/.test(l[1]), l);
     await edit(async () => { await page.locator('#timeBoxes button').first().click(); });
     l = await rows(page);
     check('removing a time still shows the dose given today', l.length === 2 && /Given by Ann/.test(l[1]), l);
@@ -153,7 +187,7 @@ const scenarios = {
     if (new Date(day(-1) + 'T00:00').getMonth() === new Date().getMonth()) {
       await show(-1);
       let l = await rows(page);
-      check('yesterday\'s missed dose stays on yesterday', /Not ticked, due 8:00 pm/.test(l[0]) && /Given 8:03 am by Ann/.test(l[1]), l);
+      check('yesterday\'s missed dose stays on yesterday', /8:00 pm.*Not ticked/.test(l[0]) && /Given 8:03 am by Ann/.test(l[1]), l);
       await page.locator('#monthList .donebox').first().click();
       check('a dose ticked after midnight says which day', await until(async () => /Given \w+, \d+ \w+, 12:10 am by Sam/.test((await rows(page)).join())), await rows(page));
     }
@@ -171,7 +205,7 @@ const scenarios = {
     const s = await device(); await s.clock.setFixedTime(at('09:00'));
     await s.goto(`${SITE}?sitter=Mochi&k=${'k'.repeat(24)}&h=medsit`);
     await s.waitForSelector('#monthList .donebox');
-    check('a sitter sees the late dose', /Late, due 8:00 am/.test((await rows(s))[0]), await rows(s));
+    check('a sitter sees the late dose', /8:00 am.*Late/.test((await rows(s))[0]), await rows(s));
     await s.goto(SITE + '?sitter'); await s.waitForSelector('.client-tasks .late');
     await s.locator('.client-tasks .donebox').first().click();
     check('a sitter\'s dose reaches the owner with the time', await until(async () => /Given 9:00 am by Sam/.test((await rows(page)).join())), await rows(page));
@@ -446,7 +480,13 @@ const scenarios = {
     await s.evaluate(() => { document.getElementById('healthCard').open = true; document.getElementById('healthMore').open = true; });
     await s.click('#saveHealth');
     check('a sitter\'s health check is saved', await until(async () => (await read(root + '/pets/p-mochi')).health?.length === 1));
+    check('a sitter can\'t switch off health checks', await s.$$eval('.part', l => l.map(x => x.textContent).join()) === 'Month calendar,Coming up,Weight');
+    await s.evaluate(() => { document.getElementById('monthFold').open = true; });
+    await s.locator('#grid .cell[data-key="' + day(day().endsWith('-01') ? 1 : -1) + '"]').click();
+    for (const p of ['Month calendar', 'Coming up']) await flip(s, p);
+    check('a sitter can hide the month and coming up, and is back on today', !await seen(s, '#monthFold') && !await seen(s, '#upcomingFold') && await text(s, '#agendaTitle') === 'Today' && await seen(s, '#healthCard'), await text(s, '#agendaTitle'));
     await s.goto(SITE + '?sitter');
+    check('My clients keeps its own Coming up', await until(() => seen(s, '#upcomingFold')));
     check('the pet is on the sitter\'s client list', await until(async () => (await text(s, '#clientCards')).includes('Mochi')));
     // Things only a tampered phone would send: they must not run as code or break the owner's app
     const evil = '<img src=x onerror="window.__pwned=1">';
